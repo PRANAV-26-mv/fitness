@@ -1,0 +1,156 @@
+import 'package:dio/dio.dart';
+import '../../core/network/api_client.dart';
+import '../../core/storage/secure_storage.dart';
+import '../../domain/models/user_models.dart';
+
+class AuthRepository {
+  AuthRepository({
+    required ApiClient apiClient,
+    required SecureTokenStorage tokenStorage,
+  })  : _api = apiClient,
+        _storage = tokenStorage;
+
+  final ApiClient _api;
+  final SecureTokenStorage _storage;
+
+  Future<UserModel> register({
+    required String email,
+    required String password,
+    required String fullName,
+    String language = 'en',
+  }) async {
+    final res = await _api.raw.post('/api/auth/register', data: {
+      'email': email,
+      'password': password,
+      'full_name': fullName,
+      'preferred_language': language,
+    });
+    final data = res.data as Map<String, dynamic>;
+    await _storage.saveTokens(
+      accessToken: data['access_token'] as String,
+      refreshToken: data['refresh_token'] as String,
+    );
+    return UserModel.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<UserModel> login({
+    required String email,
+    required String password,
+  }) async {
+    final res = await _api.raw.post('/api/auth/login', data: {
+      'email': email,
+      'password': password,
+    });
+    final data = res.data as Map<String, dynamic>;
+    await _storage.saveTokens(
+      accessToken: data['access_token'] as String,
+      refreshToken: data['refresh_token'] as String,
+    );
+    return UserModel.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<UserModel?> restoreSession() async {
+    final token = await _storage.getAccessToken();
+    if (token == null || token.isEmpty) return null;
+    try {
+      final res = await _api.raw.get('/api/auth/me');
+      return UserModel.fromJson(res.data as Map<String, dynamic>);
+    } catch (_) {
+      await _storage.clear();
+      return null;
+    }
+  }
+
+  Future<void> logout() async {
+    try {
+      final refresh = await _storage.getRefreshToken();
+      await _api.raw.post('/api/auth/logout', data: {
+        'refresh_token': ?refresh,
+      });
+    } catch (_) {
+      // Clear local session even if server unreachable
+    } finally {
+      await _storage.clear();
+    }
+  }
+
+  Future<String?> requestPasswordReset(String email) async {
+    final res = await _api.raw.post('/api/auth/forgot-password', data: {
+      'email': email,
+    });
+    final data = res.data as Map<String, dynamic>;
+    return data['dev_reset_code'] as String?;
+  }
+
+  Future<void> confirmPasswordReset({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    await _api.raw.post('/api/auth/reset-password', data: {
+      'email': email,
+      'reset_code': code,
+      'new_password': newPassword,
+    });
+  }
+
+  Future<ProfileModel> getProfile() async {
+    final res = await _api.raw.get('/api/profile');
+    return ProfileModel.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<ProfileModel> updateProfile(Map<String, dynamic> payload) async {
+    final res = await _api.raw.put('/api/profile', data: payload);
+    return ProfileModel.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<ProfileModel> submitOnboarding(Map<String, dynamic> payload) async {
+    final res = await _api.raw.post('/api/profile/onboarding', data: payload);
+    return ProfileModel.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<UserModel> updateUserSettings(Map<String, dynamic> payload) async {
+    final res = await _api.raw.patch('/api/users/settings', data: payload);
+    return UserModel.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> exportData() async {
+    final res = await _api.raw.get('/api/users/export');
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<void> deleteAccount() async {
+    await _api.raw.delete('/api/auth/account');
+    await _storage.clear();
+  }
+
+  Future<List<RoutineModel>> getRoutines() async {
+    final res = await _api.raw.get('/api/routines');
+    return (res.data as List)
+        .map((e) => RoutineModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<RoutineModel> addRoutine(Map<String, dynamic> payload) async {
+    final res = await _api.raw.post('/api/routines', data: payload);
+    return RoutineModel.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteRoutine(int id) async {
+    await _api.raw.delete('/api/routines/$id');
+  }
+
+  String extractError(Object e) {
+    if (e is DioException) {
+      final data = e.response?.data;
+      if (data is Map && data['detail'] != null) {
+        return data['detail'].toString();
+      }
+      if (e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.connectionTimeout) {
+        return 'Cannot reach FitLife AI backend (${ApiConfig.baseUrl}). Ensure the FastAPI server is running.';
+      }
+    }
+    return e.toString();
+  }
+}

@@ -1,0 +1,133 @@
+import os
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1.ai_coach import ai_chat_router, ai_recommendations_router
+from app.api.v1.auth import router as auth_router
+from app.api.v1.extras import gamification_router, pose_router, wellness_router
+from app.api.v1.health_progress import (
+    activity_router,
+    health_router,
+    progress_router,
+    reports_router,
+    sleep_router,
+)
+from app.api.v1.intelligence import (
+    checkin_router,
+    daily_plan_router,
+    evening_review_router,
+    reschedule_router,
+)
+from app.api.v1.nutrition import food_router, meals_router, nutrition_router, water_router
+from app.api.v1.reminders_calendar import (
+    calendar_router,
+    notifications_router,
+    reminders_router,
+)
+from app.api.v1.users import (
+    goals_router,
+    profile_router,
+    routines_router,
+    users_router,
+)
+from app.api.v1.workouts import exercises_router, sessions_router, workouts_router
+from app.core.config import get_settings
+from app.core.logging import configure_logging
+from app.core.rate_limit import RateLimitMiddleware
+from app.db.base import Base
+from app.db.seed import seed_database
+from app.db.session import SessionLocal, engine
+import app.models  # noqa: F401
+
+settings = get_settings()
+logger = configure_logging(settings.DEBUG)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    settings.upload_path.mkdir(parents=True, exist_ok=True)
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        seed_database(db)
+    finally:
+        db.close()
+    logger.info("Starting FitLife AI backend in %s mode", settings.APP_ENV)
+    yield
+    logger.info("Shutting down FitLife AI backend")
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="FitLife AI API",
+        description="Your Personal AI Fitness & Lifestyle Coach — Full-stack Intelligence Platform",
+        version="1.0.0",
+        lifespan=lifespan,
+        docs_url="/docs",
+        redoc_url="/redoc",
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.add_middleware(RateLimitMiddleware, requests_per_minute=settings.RATE_LIMIT_PER_MINUTE)
+
+    @app.get("/health", tags=["system"])
+    def health_check():
+        return {
+            "status": "healthy",
+            "app": settings.APP_NAME,
+            "env": settings.APP_ENV,
+            "ai_providers": {
+                "openai_configured": bool(settings.OPENAI_API_KEY),
+                "gemini_configured": bool(settings.GEMINI_API_KEY),
+                "google_oauth_configured": bool(settings.GOOGLE_CLIENT_ID),
+                "fcm_configured": bool(
+                    settings.GOOGLE_APPLICATION_CREDENTIALS
+                    and os.path.exists(settings.GOOGLE_APPLICATION_CREDENTIALS)
+                ),
+            },
+        }
+
+    for router in [
+        auth_router,
+        users_router,
+        profile_router,
+        goals_router,
+        routines_router,
+        exercises_router,
+        workouts_router,
+        sessions_router,
+        nutrition_router,
+        food_router,
+        meals_router,
+        water_router,
+        activity_router,
+        sleep_router,
+        health_router,
+        progress_router,
+        reminders_router,
+        notifications_router,
+        ai_chat_router,
+        ai_recommendations_router,
+        daily_plan_router,
+        checkin_router,
+        evening_review_router,
+        reschedule_router,
+        calendar_router,
+        reports_router,
+        pose_router,
+        gamification_router,
+        wellness_router,
+    ]:
+        app.include_router(router)
+
+    return app
+
+
+app = create_app()
