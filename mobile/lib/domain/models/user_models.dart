@@ -23,7 +23,9 @@ class UserModel {
   final String? emergencyContactName;
   final String? emergencyContactPhone;
 
-  bool get isSuperAdmin => role == 'super_admin';
+  bool get isSuperAdmin =>
+      role == 'super_admin' &&
+      email.toLowerCase() == 'pranavmv2007@gmail.com';
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(

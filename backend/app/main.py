@@ -40,6 +40,7 @@ from app.db.base import Base
 from app.db.seed import seed_database
 from app.db.session import SessionLocal, engine
 import app.models  # noqa: F401
+from app.models.user import PlatformControl
 
 settings = get_settings()
 logger = configure_logging(settings.DEBUG)
@@ -61,6 +62,11 @@ async def lifespan(_app: FastAPI):
             if "last_login_at" not in cols:
                 ts_type = "DATETIME" if settings.is_sqlite else "TIMESTAMPTZ"
                 conn.execute(text(f"ALTER TABLE users ADD COLUMN last_login_at {ts_type}"))
+            if "last_active_at" not in cols:
+                ts_type = "DATETIME" if settings.is_sqlite else "TIMESTAMPTZ"
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN last_active_at {ts_type}"))
+            if "last_active_endpoint" not in cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN last_active_endpoint VARCHAR(160)"))
     db = SessionLocal()
     try:
         seed_database(db)
@@ -92,8 +98,17 @@ def create_app() -> FastAPI:
 
     @app.get("/health", tags=["system"])
     def health_check():
+        db = SessionLocal()
+        try:
+            ctrl = db.query(PlatformControl).filter(PlatformControl.id == 1).first()
+            service_enabled = ctrl.service_enabled if ctrl else True
+            maintenance_message = ctrl.maintenance_message if ctrl else ""
+        finally:
+            db.close()
         return {
-            "status": "healthy",
+            "status": "healthy" if service_enabled else "maintenance",
+            "service_enabled": service_enabled,
+            "maintenance_message": maintenance_message,
             "app": settings.APP_NAME,
             "env": settings.APP_ENV,
             "ai_providers": {

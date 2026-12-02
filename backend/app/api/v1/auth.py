@@ -10,7 +10,7 @@ from app.core.config import get_settings
 from app.core.deps import get_current_user
 from app.core.security import create_token, decode_token, hash_password, verify_password
 from app.db.session import get_db
-from app.models.user import PasswordResetToken, RefreshToken, User, UserProfile
+from app.models.user import PasswordResetToken, PlatformControl, RefreshToken, User, UserProfile
 from app.services.audit_service import record_audit_event
 from app.schemas.auth import (
     ForgotPasswordRequest,
@@ -50,26 +50,46 @@ def _issue_tokens(db: Session, user: User) -> TokenResponse:
     )
 
 
+def _assert_service_running_for_email(db: Session, email: str) -> None:
+    settings = get_settings()
+    if email.lower() == settings.PRIMARY_SUPER_ADMIN_EMAIL.lower():
+        return
+    control = db.query(PlatformControl).filter(PlatformControl.id == 1).first()
+    if control and not control.service_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "message": control.maintenance_message,
+                "service_stopped": True,
+            },
+        )
+
+
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
     email = payload.email.lower()
+    _assert_service_running_for_email(db, email)
     existing = db.query(User).filter(User.email == email).first()
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered")
 
     settings = get_settings()
-    admin_emails = {e.lower() for e in settings.SUPER_ADMIN_EMAILS}
-    if settings.SUPER_ADMIN_EMAIL:
-        admin_emails.add(settings.SUPER_ADMIN_EMAIL.lower())
-    assigned_role = "super_admin" if email in admin_emails else "user"
+    assigned_role = (
+        "super_admin"
+        if email == settings.PRIMARY_SUPER_ADMIN_EMAIL.lower()
+        else "user"
+    )
 
+    now = datetime.now(timezone.utc)
     user = User(
         email=email,
         full_name=payload.full_name.strip(),
         hashed_password=hash_password(payload.password),
         auth_provider="email",
         role=assigned_role,
-        last_login_at=datetime.now(timezone.utc),
+        last_login_at=now,
+        last_active_at=now,
+        last_active_endpoint="POST /api/auth/register",
         preferred_language=payload.preferred_language,
     )
     db.add(user)
@@ -115,6 +135,7 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
     email = payload.email.lower()
+    _assert_service_running_for_email(db, email)
     user = db.query(User).filter(User.email == email).first()
     if not user or not user.hashed_password or not verify_password(payload.password, user.hashed_password):
         record_audit_event(
@@ -137,7 +158,16 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         )
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled")
 
-    user.last_login_at = datetime.now(timezone.utc)
+    settings = get_settings()
+    user.role = (
+        "super_admin"
+        if email == settings.PRIMARY_SUPER_ADMIN_EMAIL.lower()
+        else "user"
+    )
+    now = datetime.now(timezone.utc)
+    user.last_login_at = now
+    user.last_active_at = now
+    user.last_active_endpoint = "POST /api/auth/login"
     record_audit_event(
         db,
         "login_success",
@@ -177,6 +207,7 @@ def refresh_tokens(payload: RefreshRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    _assert_service_running_for_email(db, user.email)
     return _issue_tokens(db, user)
 
 

@@ -395,4 +395,22 @@ class FitLifeRepository {
       data: {'is_active': isActive},
     );
   }
+
+  Future<List<Map<String, dynamic>>> getSuperAdminActiveUsers() async {
+    final res = await _api.raw.get('/api/super-admin/active-users');
+    return List<Map<String, dynamic>>.from(
+        (res.data as List).map((e) => Map<String, dynamic>.from(e as Map)));
+  }
+
+  Future<Map<String, dynamic>> setSuperAdminServiceStatus(
+    bool enabled, {
+    String? message,
+  }) async {
+    final res = await _api.raw.post('/api/super-admin/service-status', data: {
+      'service_enabled': enabled,
+      if (message != null && message.trim().length >= 5)
+        'maintenance_message': message.trim(),
+    });
+    return Map<String, dynamic>.from(res.data as Map);
+  }
 }

@@ -1,5 +1,6 @@
 from app.models.user import (
     PasswordResetToken,
+    PlatformControl,
     RefreshToken,
     User,
     UserAuditLog,
@@ -57,6 +58,7 @@ from app.models.engagement import (
 __all__ = [
     "User",
     "UserAuditLog",
+    "PlatformControl",
     "RefreshToken",
     "PasswordResetToken",
     "UserProfile",

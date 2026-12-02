@@ -28,7 +28,7 @@
       min-height: 100vh;
     }
 
-    .container { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; }
+    .container { max-width: 1260px; margin: 0 auto; padding: 24px 16px 48px; }
     .card {
       background: rgba(23, 26, 33, 0.86);
       border: 1px solid var(--border);
@@ -38,12 +38,8 @@
     }
 
     .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 24px;
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 12px; margin-bottom: 20px;
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .badge-logo {
@@ -73,16 +69,29 @@
     }
     button:hover { opacity: 0.9; }
     .btn-primary { background: var(--accent); color: var(--bg); }
+    .btn-danger { background: var(--danger); color: var(--bg); }
+    .btn-success { background: var(--success); color: var(--bg); }
     .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
     .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
 
+    .kill-switch-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 14px; margin-bottom: 20px; border-color: rgba(200, 255, 46, 0.25);
+    }
+    .kill-switch-bar.stopped {
+      border-color: rgba(251, 113, 133, 0.65);
+      background: rgba(251, 113, 133, 0.08);
+    }
+    .kill-inputs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; flex: 1; min-width: 260px; }
+    .kill-inputs input { margin-bottom: 0; flex: 1; min-width: 240px; }
+
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 12px;
       margin-bottom: 20px;
     }
-    .kpi-value { font-size: 28px; font-weight: 800; margin: 6px 0 2px; }
+    .kpi-value { font-size: 26px; font-weight: 800; margin: 6px 0 2px; }
     .kpi-label { font-size: 12.5px; color: var(--muted); }
 
     .tablist {
@@ -94,9 +103,7 @@
       position: relative; background: transparent; color: var(--muted);
       border-radius: 0; padding: 12px 14px; flex: none;
     }
-    [role="tab"][aria-selected="true"] {
-      color: var(--accent);
-    }
+    [role="tab"][aria-selected="true"] { color: var(--accent); }
     [role="tab"][aria-selected="true"]::after {
       content: ""; position: absolute; inset: auto 0 0;
       border-block-end: 3px solid var(--accent);
@@ -106,12 +113,8 @@
     .toolbar input { margin-bottom: 0; max-width: 320px; }
 
     .table-wrapper {
-      overflow: auto;
-      max-inline-size: 100%;
-      max-block-size: min(560px, 70vh);
-      container-type: inline-size;
-      border-radius: 14px;
-      border: 1px solid var(--border);
+      overflow: auto; max-inline-size: 100%; max-block-size: min(560px, 70vh);
+      container-type: inline-size; border-radius: 14px; border: 1px solid var(--border);
     }
     table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
     thead { position: sticky; inset-block-start: 0; z-index: 2; background: var(--surface-2); }
@@ -142,12 +145,12 @@
         <div class="badge-logo">⚡</div>
         <div>
           <h1 style="margin:0; font-size:20px;">FitLife AI Super Admin</h1>
-          <div style="color:var(--muted); font-size:13px;">Restricted Platform Control &amp; Audit Console</div>
+          <div style="color:var(--muted); font-size:13px;">Exclusive Access: pranavmv2007@gmail.com</div>
         </div>
       </div>
       <form id="login-form">
         <label for="email">Super Admin Email</label>
-        <input id="email" type="email" required autocomplete="username" placeholder="admin@fitlife.ai" />
+        <input id="email" type="email" required autocomplete="username" value="pranavmv2007@gmail.com" />
         <label for="password">Password</label>
         <input id="password" type="password" required autocomplete="current-password" />
         <button class="btn-primary" style="width:100%;" type="submit">Sign In to Super Admin</button>
@@ -170,16 +173,53 @@
         </div>
       </div>
 
+      <!-- Global APK Kill-Switch -->
+      <div id="service-card" class="card kill-switch-bar">
+        <div>
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
+            <strong>APK Service Control</strong>
+            <span id="service-pill" class="pill ok">SERVICE RUNNING</span>
+          </div>
+          <div style="color:var(--muted); font-size:13px;">
+            Stop the entire FitLife AI service during APK updates. Every user APK locks immediately.
+          </div>
+        </div>
+        <div class="kill-inputs">
+          <input id="maintenance-msg" type="text" placeholder="Message shown in APK when stopped..." aria-label="Maintenance message" />
+          <button id="toggle-service-btn" class="btn-danger" type="button">Stop Entire APK Service</button>
+        </div>
+      </div>
+
       <div class="kpi-grid" id="kpi-grid"></div>
 
       <div class="card">
         <div class="tablist" role="tablist" aria-label="Super Admin Sections">
-          <button type="button" role="tab" id="tab-logins" aria-selected="true">User Logins &amp; Security</button>
+          <button type="button" role="tab" id="tab-active" aria-selected="true">Live Logged-In &amp; Using Service</button>
+          <button type="button" role="tab" id="tab-logins" aria-selected="false">Login Audit History</button>
           <button type="button" role="tab" id="tab-activities" aria-selected="false">All User Activities</button>
-          <button type="button" role="tab" id="tab-users" aria-selected="false">User Accounts</button>
+          <button type="button" role="tab" id="tab-users" aria-selected="false">All Accounts</button>
         </div>
 
-        <section id="panel-logins" role="tabpanel" aria-labelledby="tab-logins" tabindex="0">
+        <section id="panel-active" role="tabpanel" aria-labelledby="tab-active" tabindex="0">
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Active and logged-in users">
+            <table>
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Email</th>
+                  <th>Session</th>
+                  <th>Using Now (15m)</th>
+                  <th>Last Feature Used</th>
+                  <th>Last Active (UTC)</th>
+                  <th>IP Address</th>
+                </tr>
+              </thead>
+              <tbody id="active-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="panel-logins" role="tabpanel" aria-labelledby="tab-logins" hidden>
           <div class="table-wrapper" tabindex="0" role="region" aria-label="User login audit events">
             <table>
               <thead>
@@ -241,10 +281,12 @@
   </div>
 
   <script>
+    const PRIMARY_ADMIN = "pranavmv2007@gmail.com";
     const TOKEN_KEY = "fitlife_super_admin_token";
     const loginView = document.getElementById("login-view");
     const dashView = document.getElementById("dashboard-view");
     const loginError = document.getElementById("login-error");
+    let currentServiceEnabled = true;
 
     function getToken() { return sessionStorage.getItem(TOKEN_KEY); }
     function setToken(t) { sessionStorage.setItem(TOKEN_KEY, t); }
@@ -257,7 +299,7 @@
       const res = await fetch(path, { ...options, headers });
       if (res.status === 401 || res.status === 403) {
         clearToken();
-        showLogin("Super Admin session expired or insufficient permissions.");
+        showLogin(`Restricted strictly to ${PRIMARY_ADMIN}.`);
         throw new Error("Unauthorized");
       }
       if (!res.ok) throw new Error(await res.text());
@@ -284,34 +326,57 @@
       return span;
     }
 
+    function renderServiceCard(enabled, msg) {
+      currentServiceEnabled = enabled;
+      const card = document.getElementById("service-card");
+      const pill = document.getElementById("service-pill");
+      const btn = document.getElementById("toggle-service-btn");
+      document.getElementById("maintenance-msg").value = msg || "";
+      if (enabled) {
+        card.classList.remove("stopped");
+        pill.className = "pill ok";
+        pill.textContent = "SERVICE RUNNING";
+        btn.className = "btn-danger";
+        btn.textContent = "Stop Entire APK Service";
+      } else {
+        card.classList.add("stopped");
+        pill.className = "pill danger";
+        pill.textContent = "SERVICE STOPPED (APK LOCKED)";
+        btn.className = "btn-success";
+        btn.textContent = "Resume APK Service";
+      }
+    }
+
     async function loadDashboard() {
-      const [me, overview, logins, activities, users] = await Promise.all([
+      const [me, overview, activeUsers, logins, activities, users] = await Promise.all([
         apiFetch("/api/auth/me"),
         apiFetch("/api/super-admin/overview"),
+        apiFetch("/api/super-admin/active-users"),
         apiFetch("/api/super-admin/logins?limit=100"),
         apiFetch("/api/super-admin/activities?limit=100"),
         apiFetch(`/api/super-admin/users?q=${encodeURIComponent(document.getElementById("user-search").value || "")}`),
       ]);
 
-      if (me.role !== "super_admin") {
+      if (me.role !== "super_admin" || me.email.toLowerCase() !== PRIMARY_ADMIN) {
         clearToken();
-        showLogin("Access denied: this dashboard is strictly for Super Admin accounts.");
+        showLogin(`Access denied: strictly restricted to ${PRIMARY_ADMIN}.`);
         return;
       }
 
       loginView.classList.add("hidden");
       dashView.classList.remove("hidden");
       document.getElementById("admin-identity").textContent = `Signed in as ${me.full_name} (${me.email})`;
+      renderServiceCard(overview.service_enabled, overview.maintenance_message);
 
       const m = overview.metrics;
       const kpis = [
+        ["Logged-In Sessions", m.logged_in_sessions],
+        ["Using Service Now (15m)", m.using_service_now],
         ["Total Users", m.total_users],
-        ["Active Accounts", m.active_users],
         ["Logins Today", m.logins_today],
         ["Failed Logins Today", m.failed_logins_today],
         ["Workout Sessions", m.total_workout_sessions],
         ["Meal Logs", m.total_meal_logs],
-        ["Daily Schedules", m.total_daily_schedules],
         ["AI Coach Messages", m.total_ai_messages],
       ];
       const kpiGrid = document.getElementById("kpi-grid");
@@ -328,7 +393,31 @@
         return div;
       }));
 
-      // Render Login Audit Events
+      // Active & Logged-In Users
+      const activeBody = document.getElementById("active-body");
+      activeBody.replaceChildren(...activeUsers.map(row => {
+        const tr = document.createElement("tr");
+        const sessCell = document.createElement("td");
+        sessCell.setAttribute("data-label", "Session");
+        sessCell.appendChild(makePill(row.is_logged_in ? "Logged In" : "Offline", row.is_logged_in ? "ok" : ""));
+
+        const nowCell = document.createElement("td");
+        nowCell.setAttribute("data-label", "Using Now (15m)");
+        nowCell.appendChild(makePill(row.using_service_now ? "Active Now" : "Idle", row.using_service_now ? "admin" : ""));
+
+        tr.append(
+          makeCell(row.full_name, "User", "th"),
+          makeCell(row.email, "Email"),
+          sessCell,
+          nowCell,
+          makeCell(row.last_active_endpoint || "-", "Last Feature Used"),
+          makeCell(row.last_active_at ? row.last_active_at.replace("T", " ").slice(0, 19) : "-", "Last Active (UTC)"),
+          makeCell(row.ip_address || "-", "IP Address")
+        );
+        return tr;
+      }));
+
+      // Login Audit
       const loginsBody = document.getElementById("logins-body");
       loginsBody.replaceChildren(...logins.map(row => {
         const tr = document.createElement("tr");
@@ -348,7 +437,7 @@
         return tr;
       }));
 
-      // Render Platform Activities
+      // Platform Activities
       const actBody = document.getElementById("activities-body");
       actBody.replaceChildren(...activities.map(row => {
         const tr = document.createElement("tr");
@@ -365,7 +454,7 @@
         return tr;
       }));
 
-      // Render Users
+      // All Accounts
       const usersBody = document.getElementById("users-body");
       usersBody.replaceChildren(...users.map(u => {
         const tr = document.createElement("tr");
@@ -393,7 +482,7 @@
           });
           actionCell.appendChild(btn);
         } else {
-          actionCell.textContent = "Current Admin";
+          actionCell.textContent = "Primary Super Admin";
         }
 
         tr.append(
@@ -409,8 +498,22 @@
       }));
     }
 
-    // Tabs
+    document.getElementById("toggle-service-btn").addEventListener("click", async () => {
+      const nextEnabled = !currentServiceEnabled;
+      const msg = document.getElementById("maintenance-msg").value.trim();
+      const res = await apiFetch("/api/super-admin/service-status", {
+        method: "POST",
+        body: JSON.stringify({
+          service_enabled: nextEnabled,
+          ...(msg.length >= 5 ? { maintenance_message: msg } : {}),
+        }),
+      });
+      renderServiceCard(res.service_enabled, res.maintenance_message);
+      loadDashboard();
+    });
+
     const tabs = [
+      ["tab-active", "panel-active"],
       ["tab-logins", "panel-logins"],
       ["tab-activities", "panel-activities"],
       ["tab-users", "panel-users"],
@@ -442,12 +545,12 @@
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          loginError.textContent = err.detail || "Login failed";
+          loginError.textContent = err.detail?.message || err.detail || "Login failed";
           return;
         }
         const data = await res.json();
-        if (data.user.role !== "super_admin") {
-          loginError.textContent = "Access denied: Super Admin role required.";
+        if (data.user.role !== "super_admin" || data.user.email.toLowerCase() !== PRIMARY_ADMIN) {
+          loginError.textContent = `Access denied: strictly restricted to ${PRIMARY_ADMIN}.`;
           return;
         }
         setToken(data.access_token);

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../features/ai_coach/ai_coach_screen.dart';
 import '../features/auth/auth_provider.dart';
 import '../features/auth/login_register_screen.dart';
+import '../features/auth/service_stopped_screen.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/auth/welcome_screen.dart';
 import '../features/health/health_hub_screen.dart';
@@ -18,6 +19,8 @@ import 'main_shell.dart';
 class _RouterRefreshNotifier extends ChangeNotifier {
   _RouterRefreshNotifier(Ref ref) {
     ref.listen<AuthState>(authProvider, (_, _) => notifyListeners());
+    ref.listen<String?>(
+        serviceBlockedMessageProvider, (_, _) => notifyListeners());
   }
 }
 
@@ -30,21 +33,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
       final auth = ref.read(authProvider);
+      final blockedMsg = ref.read(serviceBlockedMessageProvider);
       if (!auth.isInitialized) return null;
       final loc = state.matchedLocation;
-      final isPublic =
-          loc == '/splash' || loc == '/welcome' || loc.startsWith('/auth');
+      final isSuperAdmin = auth.isAuthenticated && auth.user!.isSuperAdmin;
+
+      // Global APK kill-switch locks all non-super-admin users onto /service-stopped
+      if (blockedMsg != null && !isSuperAdmin) {
+        if (loc != '/service-stopped' && !loc.startsWith('/auth')) {
+          return '/service-stopped';
+        }
+      }
+
+      final isPublic = loc == '/splash' ||
+          loc == '/welcome' ||
+          loc == '/service-stopped' ||
+          loc.startsWith('/auth');
 
       if (!auth.isAuthenticated && !isPublic) {
         return '/welcome';
       }
       if (auth.isAuthenticated &&
           !auth.user!.onboardingCompleted &&
-          loc != '/onboarding') {
+          loc != '/onboarding' &&
+          loc != '/service-stopped') {
         return '/onboarding';
       }
-      if (loc == '/super-admin' &&
-          !(auth.isAuthenticated && auth.user!.isSuperAdmin)) {
+      if (loc == '/super-admin' && !isSuperAdmin) {
         return '/home';
       }
       return null;
@@ -52,6 +67,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
+      GoRoute(
+        path: '/service-stopped',
+        builder: (_, _) => const ServiceStoppedScreen(),
+      ),
       GoRoute(
         path: '/auth',
         builder: (_, state) => LoginRegisterScreen(

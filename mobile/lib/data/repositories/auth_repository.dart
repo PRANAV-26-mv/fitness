@@ -144,7 +144,11 @@ class AuthRepository {
     if (e is DioException) {
       final data = e.response?.data;
       if (data is Map && data['detail'] != null) {
-        return data['detail'].toString();
+        final detail = data['detail'];
+        if (detail is Map && detail['message'] != null) {
+          return detail['message'].toString();
+        }
+        return detail.toString();
       }
       if (e.type == DioExceptionType.connectionError ||
           e.type == DioExceptionType.connectionTimeout) {

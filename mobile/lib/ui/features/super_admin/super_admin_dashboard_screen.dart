@@ -16,12 +16,15 @@ class SuperAdminDashboardScreen extends ConsumerStatefulWidget {
 class _SuperAdminDashboardScreenState
     extends ConsumerState<SuperAdminDashboardScreen>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+  late final TabController _tabs = TabController(length: 4, vsync: this);
+  final _msgCtrl = TextEditingController();
   Map<String, dynamic>? _overview;
+  List<Map<String, dynamic>> _activeUsers = [];
   List<Map<String, dynamic>> _logins = [];
   List<Map<String, dynamic>> _activities = [];
   List<Map<String, dynamic>> _users = [];
   bool _loading = true;
+  bool _togglingService = false;
   String? _error;
 
   @override
@@ -33,6 +36,7 @@ class _SuperAdminDashboardScreenState
   @override
   void dispose() {
     _tabs.dispose();
+    _msgCtrl.dispose();
     super.dispose();
   }
 
@@ -45,16 +49,20 @@ class _SuperAdminDashboardScreenState
       final repo = ref.read(fitLifeRepositoryProvider);
       final results = await Future.wait([
         repo.getSuperAdminOverview(),
+        repo.getSuperAdminActiveUsers(),
         repo.getSuperAdminLogins(),
         repo.getSuperAdminActivities(),
         repo.getSuperAdminUsers(),
       ]);
       if (!mounted) return;
+      final ov = results[0] as Map<String, dynamic>;
+      _msgCtrl.text = ov['maintenance_message'] as String? ?? '';
       setState(() {
-        _overview = results[0] as Map<String, dynamic>;
-        _logins = results[1] as List<Map<String, dynamic>>;
-        _activities = results[2] as List<Map<String, dynamic>>;
-        _users = results[3] as List<Map<String, dynamic>>;
+        _overview = ov;
+        _activeUsers = results[1] as List<Map<String, dynamic>>;
+        _logins = results[2] as List<Map<String, dynamic>>;
+        _activities = results[3] as List<Map<String, dynamic>>;
+        _users = results[4] as List<Map<String, dynamic>>;
         _loading = false;
       });
     } catch (e) {
@@ -67,9 +75,25 @@ class _SuperAdminDashboardScreenState
     }
   }
 
+  Future<void> _toggleService() async {
+    final currentlyEnabled = _overview?['service_enabled'] != false;
+    setState(() => _togglingService = true);
+    try {
+      await ref.read(fitLifeRepositoryProvider).setSuperAdminServiceStatus(
+            !currentlyEnabled,
+            message: _msgCtrl.text,
+          );
+      await _loadAll();
+    } finally {
+      if (mounted) setState(() => _togglingService = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final metrics = _overview?['metrics'] as Map<String, dynamic>?;
+    final serviceEnabled = _overview?['service_enabled'] != false;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Super Admin Console'),
@@ -82,10 +106,12 @@ class _SuperAdminDashboardScreenState
         ],
         bottom: TabBar(
           controller: _tabs,
+          isScrollable: true,
           tabs: const [
+            Tab(text: 'Active Now'),
             Tab(text: 'Logins'),
             Tab(text: 'All Activity'),
-            Tab(text: 'Users'),
+            Tab(text: 'Accounts'),
           ],
         ),
       ),
@@ -100,6 +126,66 @@ class _SuperAdminDashboardScreenState
                 )
               : Column(
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                          FitTokens.s12, FitTokens.s12, FitTokens.s12, 0),
+                      child: GlassCard(
+                        accentBorder: (serviceEnabled
+                                ? FitTokens.emeraldSuccess
+                                : FitTokens.coralAlert)
+                            .withValues(alpha: 0.6),
+                        padding: const EdgeInsets.all(FitTokens.s12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  serviceEnabled
+                                      ? Icons.power_settings_new_rounded
+                                      : Icons.pause_circle_filled_rounded,
+                                  color: serviceEnabled
+                                      ? FitTokens.emeraldSuccess
+                                      : FitTokens.coralAlert,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    serviceEnabled
+                                        ? 'APK Service: RUNNING'
+                                        : 'APK Service: STOPPED (All Users Locked)',
+                                    style:
+                                        Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: _msgCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'APK Maintenance Notice',
+                                isDense: true,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: serviceEnabled
+                                    ? FitTokens.coralAlert
+                                    : FitTokens.emeraldSuccess,
+                                foregroundColor: FitTokens.darkBg,
+                              ),
+                              onPressed:
+                                  _togglingService ? null : _toggleService,
+                              child: Text(serviceEnabled
+                                  ? 'Stop Entire APK Service (For Update)'
+                                  : 'Resume Entire APK Service'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                     if (metrics != null)
                       Padding(
                         padding: const EdgeInsets.all(FitTokens.s12),
@@ -107,12 +193,17 @@ class _SuperAdminDashboardScreenState
                           scrollDirection: Axis.horizontal,
                           child: Row(
                             children: [
+                              _KpiChip('Logged In',
+                                  '${metrics['logged_in_sessions']}'),
+                              _KpiChip('Using Now',
+                                  '${metrics['using_service_now']}'),
                               _KpiChip('Users', '${metrics['total_users']}'),
-                              _KpiChip('Logins Today', '${metrics['logins_today']}'),
-                              _KpiChip('Failed Logins', '${metrics['failed_logins_today']}'),
-                              _KpiChip('Workouts', '${metrics['total_workout_sessions']}'),
-                              _KpiChip('Meals', '${metrics['total_meal_logs']}'),
-                              _KpiChip('AI Chats', '${metrics['total_ai_messages']}'),
+                              _KpiChip(
+                                  'Logins Today', '${metrics['logins_today']}'),
+                              _KpiChip('Failed Logins',
+                                  '${metrics['failed_logins_today']}'),
+                              _KpiChip('Workouts',
+                                  '${metrics['total_workout_sessions']}'),
                             ],
                           ),
                         ),
@@ -123,6 +214,34 @@ class _SuperAdminDashboardScreenState
                         children: [
                           ListView.builder(
                             padding: const EdgeInsets.all(FitTokens.s12),
+                            itemCount: _activeUsers.length,
+                            itemBuilder: (_, i) {
+                              final u = _activeUsers[i];
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: GlassCard(
+                                  child: ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(
+                                      u['using_service_now'] == true
+                                          ? Icons.circle
+                                          : Icons.circle_outlined,
+                                      size: 14,
+                                      color: u['using_service_now'] == true
+                                          ? FitTokens.electricLime
+                                          : FitTokens.emeraldSuccess,
+                                    ),
+                                    title: Text('${u['full_name']} (${u['email']})'),
+                                    subtitle: Text(
+                                      'Feature: ${u['last_active_endpoint']}\nIP: ${u['ip_address']} • Active: ${u['last_active_at'] ?? '-'}',
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          ListView.builder(
+                            padding: const EdgeInsets.all(FitTokens.s12),
                             itemCount: _logins.length,
                             itemBuilder: (_, i) {
                               final row = _logins[i];
@@ -131,7 +250,8 @@ class _SuperAdminDashboardScreenState
                                 padding: const EdgeInsets.only(bottom: 8),
                                 child: GlassCard(
                                   accentBorder: failed
-                                      ? FitTokens.coralAlert.withValues(alpha: 0.45)
+                                      ? FitTokens.coralAlert
+                                          .withValues(alpha: 0.45)
                                       : null,
                                   child: ListTile(
                                     contentPadding: EdgeInsets.zero,
@@ -184,7 +304,8 @@ class _SuperAdminDashboardScreenState
                                 child: GlassCard(
                                   child: ListTile(
                                     contentPadding: EdgeInsets.zero,
-                                    title: Text('${u['full_name']} (${u['role']})'),
+                                    title:
+                                        Text('${u['full_name']} (${u['role']})'),
                                     subtitle: Text(
                                       '${u['email']}\nLast login: ${u['last_login_at'] ?? 'Never'}',
                                     ),
@@ -194,7 +315,8 @@ class _SuperAdminDashboardScreenState
                                           ? null
                                           : (val) async {
                                               await ref
-                                                  .read(fitLifeRepositoryProvider)
+                                                  .read(
+                                                      fitLifeRepositoryProvider)
                                                   .setSuperAdminUserActive(
                                                       u['id'] as int, val);
                                               _loadAll();

@@ -5,11 +5,18 @@ import '../../../core/storage/secure_storage.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../domain/models/user_models.dart';
 
+final serviceBlockedMessageProvider = StateProvider<String?>((ref) => null);
+
 final tokenStorageProvider = Provider((ref) => SecureTokenStorage());
 final localCacheProvider = Provider((ref) => LocalCacheService());
 
 final apiClientProvider = Provider((ref) {
-  return ApiClient(tokenStorage: ref.watch(tokenStorageProvider));
+  return ApiClient(
+    tokenStorage: ref.watch(tokenStorageProvider),
+    onServiceStopped: (msg) {
+      ref.read(serviceBlockedMessageProvider.notifier).state = msg;
+    },
+  );
 });
 
 final authRepositoryProvider = Provider((ref) {
@@ -56,9 +63,10 @@ class AuthState {
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
-  AuthNotifier(this._repo) : super(const AuthState());
+  AuthNotifier(this._repo, this._ref) : super(const AuthState());
 
   final AuthRepository _repo;
+  final Ref _ref;
 
   Future<void> initialize() async {
     if (state.isInitialized) return;
@@ -67,6 +75,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
     if (user != null) {
       try {
         profile = await _repo.getProfile();
+      } catch (_) {}
+    } else {
+      // Check global service status on startup even before login
+      try {
+        final res = await _ref.read(apiClientProvider).raw.get('/health');
+        final data = res.data as Map;
+        if (data['service_enabled'] == false) {
+          _ref.read(serviceBlockedMessageProvider.notifier).state =
+              data['maintenance_message']?.toString() ??
+                  'FitLife AI is temporarily paused for an app update.';
+        }
       } catch (_) {}
     }
     state = state.copyWith(
@@ -172,5 +191,5 @@ class AuthNotifier extends StateNotifier<AuthState> {
 }
 
 final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
-  return AuthNotifier(ref.watch(authRepositoryProvider));
+  return AuthNotifier(ref.watch(authRepositoryProvider), ref);
 });

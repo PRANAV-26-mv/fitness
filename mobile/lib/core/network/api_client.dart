@@ -56,8 +56,11 @@ class ApiConfig {
 }
 
 class ApiClient {
-  ApiClient({required SecureTokenStorage tokenStorage, Dio? dio})
-      : _tokenStorage = tokenStorage,
+  ApiClient({
+    required SecureTokenStorage tokenStorage,
+    Dio? dio,
+    this.onServiceStopped,
+  })  : _tokenStorage = tokenStorage,
         _dio = dio ??
             Dio(
               BaseOptions(
@@ -79,6 +82,21 @@ class ApiClient {
         },
         onError: (error, handler) async {
           final status = error.response?.statusCode;
+          if (status == 503) {
+            final data = error.response?.data;
+            String msg =
+                'FitLife AI is temporarily paused for an app update. Please try again shortly.';
+            if (data is Map) {
+              final detail = data['detail'];
+              if (detail is Map && detail['service_stopped'] == true) {
+                msg = detail['message']?.toString() ?? msg;
+                onServiceStopped?.call(msg);
+              } else if (data['service_stopped'] == true) {
+                msg = data['message']?.toString() ?? msg;
+                onServiceStopped?.call(msg);
+              }
+            }
+          }
           final isAuthEndpoint =
               error.requestOptions.path.contains('/api/auth/login') ||
                   error.requestOptions.path.contains('/api/auth/refresh');
@@ -103,6 +121,7 @@ class ApiClient {
 
   final SecureTokenStorage _tokenStorage;
   final Dio _dio;
+  final void Function(String message)? onServiceStopped;
 
   Dio get raw => _dio;
 

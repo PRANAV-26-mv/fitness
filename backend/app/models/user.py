@@ -17,6 +17,8 @@ class User(TimestampMixin, Base):
     provider_subject: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(String(32), default="user", index=True, nullable=False)
     last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_active_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_active_endpoint: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     onboarding_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     preferred_language: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
@@ -67,6 +69,19 @@ class UserAuditLog(TimestampMixin, Base):
     ip_address: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     user_agent: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
     details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class PlatformControl(TimestampMixin, Base):
+    __tablename__ = "platform_controls"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    service_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    maintenance_message: Mapped[str] = mapped_column(
+        String(300),
+        default="FitLife AI is temporarily paused for an app update. Please try again shortly.",
+        nullable=False,
+    )
+    updated_by_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
 
 class UserProfile(TimestampMixin, Base):

@@ -12,6 +12,7 @@ import 'package:fitlife_ai/core/storage/secure_storage.dart';
 import 'package:fitlife_ai/domain/models/user_models.dart';
 import 'package:fitlife_ai/ui/features/auth/auth_provider.dart';
 import 'package:fitlife_ai/ui/features/auth/login_register_screen.dart';
+import 'package:fitlife_ai/ui/features/auth/service_stopped_screen.dart';
 import 'package:fitlife_ai/ui/features/auth/welcome_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -173,20 +174,47 @@ void main() {
     await ApiConfig.resetBaseUrl();
   });
 
-  test('UserModel.isSuperAdmin returns true only for super_admin role', () {
+  test('UserModel.isSuperAdmin returns true only for pranavmv2007@gmail.com', () {
     final normal = UserModel.fromJson({
       'id': 1,
       'email': 'u@example.com',
       'full_name': 'User',
       'role': 'user',
     });
-    final admin = UserModel.fromJson({
+    final otherAdmin = UserModel.fromJson({
       'id': 2,
-      'email': 'sa@example.com',
-      'full_name': 'Admin',
+      'email': 'other@example.com',
+      'full_name': 'Other',
+      'role': 'super_admin',
+    });
+    final primaryAdmin = UserModel.fromJson({
+      'id': 3,
+      'email': 'pranavmv2007@gmail.com',
+      'full_name': 'Pranav',
       'role': 'super_admin',
     });
     expect(normal.isSuperAdmin, isFalse);
-    expect(admin.isSuperAdmin, isTrue);
+    expect(otherAdmin.isSuperAdmin, isFalse);
+    expect(primaryAdmin.isSuperAdmin, isTrue);
+  });
+
+  testWidgets('ServiceStoppedScreen displays maintenance notice when locked',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          serviceBlockedMessageProvider
+              .overrideWith((_) => 'Updating APK to v2.0. Please wait.'),
+        ],
+        child: MaterialApp(
+          theme: FitLifeTheme.dark(),
+          home: const ServiceStoppedScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('App Service Paused'), findsOneWidget);
+    expect(find.text('Updating APK to v2.0. Please wait.'), findsOneWidget);
+    expect(find.text('Check Service Status'), findsOneWidget);
   });
 }

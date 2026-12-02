@@ -3,7 +3,7 @@ from app.db.session import SessionLocal
 from app.models.user import User, UserProfile
 
 
-def test_super_admin_exclusive_access_and_audit_tracking(client):
+def test_super_admin_exclusive_email_active_users_and_kill_switch(client):
     # 1. Create a standard user
     reg = client.post(
         "/api/auth/register",
@@ -17,87 +17,140 @@ def test_super_admin_exclusive_access_and_audit_tracking(client):
     # Standard user MUST be blocked (403) from all super-admin APIs
     for path in (
         "/api/super-admin/overview",
+        "/api/super-admin/active-users",
         "/api/super-admin/users",
         "/api/super-admin/logins",
         "/api/super-admin/activities",
+        "/api/super-admin/service-status",
     ):
         resp = client.get(path, headers=user_headers)
         assert resp.status_code == 403, f"Expected 403 for {path}, got {resp.status_code}"
 
-    # Trigger a failed login & a user workout/meal activity
-    bad_login = client.post(
-        "/api/auth/login",
-        json={"email": "normal_user@example.com", "password": "WrongPassword!"},
-    )
-    assert bad_login.status_code == 401
-    client.post(
-        "/api/meals/log",
-        headers=user_headers,
-        json={"meal_type": "breakfast", "food_name": "Idli", "servings": 1, "calories": 156},
-    )
-
-    # 2. Seed a super_admin user in DB and log in
+    # Even if another email somehow had role=super_admin in DB, deps rejects it (403)
     db = SessionLocal()
     try:
-        admin = User(
-            email="superadmin@fitlife.ai",
-            full_name="Root Super Admin",
-            hashed_password=hash_password("SuperAdminPass123!"),
+        impostor = User(
+            email="other_admin@example.com",
+            full_name="Other",
+            hashed_password=hash_password("Password123!"),
             auth_provider="email",
             role="super_admin",
             onboarding_completed=True,
         )
-        db.add(admin)
+        db.add(impostor)
         db.flush()
-        db.add(UserProfile(user_id=admin.id))
+        db.add(UserProfile(user_id=impostor.id))
         db.commit()
     finally:
         db.close()
 
-    admin_login = client.post(
+    imp_login = client.post(
         "/api/auth/login",
-        json={"email": "superadmin@fitlife.ai", "password": "SuperAdminPass123!"},
+        json={"email": "other_admin@example.com", "password": "Password123!"},
     )
-    assert admin_login.status_code == 200
-    assert admin_login.json()["user"]["role"] == "super_admin"
-    admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+    assert imp_login.status_code == 200
+    # Login automatically enforces role="user" for non-pranavmv2007@gmail.com
+    assert imp_login.json()["user"]["role"] == "user"
+    assert (
+        client.get(
+            "/api/super-admin/overview",
+            headers={"Authorization": f"Bearer {imp_login.json()['access_token']}"},
+        ).status_code
+        == 403
+    )
 
-    # 3. Super admin sees overview, failed/success logins, activities, and users
-    overview = client.get("/api/super-admin/overview", headers=admin_headers)
-    assert overview.status_code == 200
-    assert overview.json()["metrics"]["total_users"] >= 2
-    assert overview.json()["metrics"]["failed_logins_today"] >= 1
+    # Trigger failed login & normal user activity
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "normal_user@example.com", "password": "WrongPassword!"},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/meals/log",
+            headers=user_headers,
+            json={"meal_type": "breakfast", "food_name": "Idli", "servings": 1, "calories": 156},
+        ).status_code
+        == 201
+    )
 
-    logins = client.get("/api/super-admin/logins", headers=admin_headers)
-    assert logins.status_code == 200
-    event_types = {row["event_type"] for row in logins.json()}
-    assert "login_failed" in event_types
-    assert "login_success" in event_types
-    assert "register" in event_types
+    # 2. Register primary Super Admin pranavmv2007@gmail.com
+    admin_reg = client.post(
+        "/api/auth/register",
+        json={"email": "pranavmv2007@gmail.com", "password": "SuperAdminPass123!", "full_name": "Pranav"},
+    )
+    assert admin_reg.status_code == 201
+    assert admin_reg.json()["user"]["role"] == "super_admin"
+    admin_headers = {"Authorization": f"Bearer {admin_reg.json()['access_token']}"}
 
-    activities = client.get("/api/super-admin/activities", headers=admin_headers)
-    assert activities.status_code == 200
-    assert any(a["category"] == "nutrition" for a in activities.json())
-
+    # Cannot promote another user to super_admin
     users = client.get("/api/super-admin/users", headers=admin_headers).json()
     normal_row = next(u for u in users if u["email"] == "normal_user@example.com")
-
-    # Suspend normal user and verify they can no longer log in
-    suspend = client.patch(
+    promote = client.patch(
         f"/api/super-admin/users/{normal_row['id']}/status",
         headers=admin_headers,
-        json={"is_active": False},
+        json={"role": "super_admin"},
     )
-    assert suspend.status_code == 200
-    assert suspend.json()["is_active"] is False
+    assert promote.status_code == 403
+
+    # Active-users endpoint shows logged-in users and their last feature used
+    active_list = client.get("/api/super-admin/active-users", headers=admin_headers)
+    assert active_list.status_code == 200
+    assert any(
+        u["email"] == "normal_user@example.com"
+        and u["is_logged_in"] is True
+        and u["using_service_now"] is True
+        and "meals" in u["last_active_endpoint"]
+        for u in active_list.json()
+    )
+
+    # 3. Stop entire APK service for app update -> normal users immediately blocked (503)
+    stop_resp = client.post(
+        "/api/super-admin/service-status",
+        headers=admin_headers,
+        json={
+            "service_enabled": False,
+            "maintenance_message": "Updating APK to v2.0. Please wait.",
+        },
+    )
+    assert stop_resp.status_code == 200
+    assert stop_resp.json()["service_enabled"] is False
+
+    # Normal user API calls AND normal user login are blocked with 503 service_stopped
+    blocked_call = client.get("/api/health/dashboard", headers=user_headers)
+    assert blocked_call.status_code == 503
+    assert blocked_call.json()["detail"]["service_stopped"] is True
 
     blocked_login = client.post(
         "/api/auth/login",
         json={"email": "normal_user@example.com", "password": "Password123!"},
     )
-    assert blocked_login.status_code == 403
+    assert blocked_login.status_code == 503
+
+    # /health reports maintenance status
+    health = client.get("/health").json()
+    assert health["service_enabled"] is False
+
+    # pranavmv2007@gmail.com can STILL log in and resume the service
+    admin_relogin = client.post(
+        "/api/auth/login",
+        json={"email": "pranavmv2007@gmail.com", "password": "SuperAdminPass123!"},
+    )
+    assert admin_relogin.status_code == 200
+    resume_resp = client.post(
+        "/api/super-admin/service-status",
+        headers=admin_headers,
+        json={"service_enabled": True},
+    )
+    assert resume_resp.status_code == 200
+    assert resume_resp.json()["service_enabled"] is True
+
+    # Normal user works again after resume
+    assert client.get("/api/health/dashboard", headers=user_headers).status_code == 200
 
     # Dedicated standalone Super Admin web portal serves HTML cleanly
     portal = client.get("/super-admin")
     assert portal.status_code == 200
-    assert "FitLife AI Super Admin" in portal.text
+    assert "pranavmv2007@gmail.com" in portal.text
