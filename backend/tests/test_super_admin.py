@@ -158,4 +158,27 @@ def test_super_admin_exclusive_email_active_users_and_kill_switch(client):
     # Dedicated standalone Super Admin web portal serves HTML cleanly
     portal = client.get("/super-admin")
     assert portal.status_code == 200
+
+    # Super Admin controls what features a user session has by user ID (checkboxes)
+    toggle_resp = client.patch(
+        f"/api/super-admin/users/{normal_row['id']}/features",
+        headers=admin_headers,
+        json={
+            "feature_flags": {
+                "equipment_scanner": False,
+                "personal_trainer": True,
+                "music_session": False,
+            }
+        },
+    )
+    assert toggle_resp.status_code == 200
+    assert toggle_resp.json()["feature_flags"]["equipment_scanner"] is False
+    assert toggle_resp.json()["feature_flags"]["personal_trainer"] is True
+    assert toggle_resp.json()["feature_flags"]["music_session"] is False
+
+    # User's /api/auth/me reflects updated session feature flags immediately
+    me = client.get("/api/auth/me", headers=user_headers)
+    assert me.status_code == 200
+    assert me.json()["feature_flags"]["equipment_scanner"] is False
+    assert me.json()["feature_flags"]["music_session"] is False
     assert "pranavmv2007@gmail.com" in portal.text

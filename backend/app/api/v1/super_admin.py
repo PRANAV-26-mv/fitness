@@ -14,7 +14,14 @@ from app.models.engagement import AIConversation
 from app.models.health import ActivityLog, BodyMeasurement, SleepLog
 from app.models.intelligence import DailyCheckin, DailyReview, DailySchedule
 from app.models.nutrition import MealLog, WaterLog
-from app.models.user import PlatformControl, RefreshToken, User, UserAuditLog, UserProfile
+from app.models.user import (
+    DEFAULT_USER_FEATURES,
+    PlatformControl,
+    RefreshToken,
+    User,
+    UserAuditLog,
+    UserProfile,
+)
 from app.models.workout import WorkoutPlan, WorkoutSession
 from app.services.audit_service import record_audit_event
 
@@ -31,9 +38,22 @@ class UserAdminUpdate(BaseModel):
     role: Optional[str] = Field(default=None, pattern="^(user|super_admin)$")
 
 
+class UserFeaturesUpdate(BaseModel):
+    feature_flags: dict[str, bool]
+
+
 class ServiceControlUpdate(BaseModel):
     service_enabled: bool
     maintenance_message: Optional[str] = Field(default=None, min_length=5, max_length=280)
+
+
+def _normalized_features(user: User) -> dict[str, bool]:
+    merged = dict(DEFAULT_USER_FEATURES)
+    if isinstance(user.feature_flags, dict):
+        for k, v in user.feature_flags.items():
+            if k in merged:
+                merged[k] = bool(v)
+    return merged
 
 
 def _get_or_create_control(db: Session) -> PlatformControl:
@@ -252,6 +272,7 @@ def list_all_users(
             "last_active_at": u.last_active_at.isoformat() if u.last_active_at else None,
             "last_active_endpoint": u.last_active_endpoint,
             "created_at": u.created_at.isoformat(),
+            "feature_flags": _normalized_features(u),
             "counts": {
                 "workouts": workout_counts.get(u.id, 0),
                 "meals": meal_counts.get(u.id, 0),
@@ -306,6 +327,7 @@ def inspect_user_activity(
             "last_active_at": user.last_active_at.isoformat() if user.last_active_at else None,
             "last_active_endpoint": user.last_active_endpoint,
             "created_at": user.created_at.isoformat(),
+            "feature_flags": _normalized_features(user),
         },
         "profile": {
             "fitness_level": profile.fitness_level if profile else None,
@@ -401,6 +423,52 @@ def update_user_admin_status(
     db.commit()
     db.refresh(user)
     return {"id": user.id, "email": user.email, "is_active": user.is_active, "role": user.role}
+
+
+@super_admin_router.patch("/users/{user_id}/features")
+def update_user_session_features(
+    user_id: int,
+    payload: UserFeaturesUpdate,
+    request: Request,
+    admin: User = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    settings = get_settings()
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if user.email.lower() == settings.PRIMARY_SUPER_ADMIN_EMAIL.lower():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Primary Super Admin session features stay always enabled.",
+        )
+
+    merged = _normalized_features(user)
+    for k, v in payload.feature_flags.items():
+        if k in merged:
+            merged[k] = bool(v)
+    user.feature_flags = merged
+
+    record_audit_event(
+        db,
+        "admin_user_features_updated",
+        user_id=admin.id,
+        email_attempted=admin.email,
+        request=request,
+        details={
+            "target_user_id": user.id,
+            "target_email": user.email,
+            "feature_flags": merged,
+        },
+        commit=False,
+    )
+    db.commit()
+    db.refresh(user)
+    return {
+        "id": user.id,
+        "email": user.email,
+        "feature_flags": _normalized_features(user),
+    }
 
 
 @super_admin_router.get("/logins")

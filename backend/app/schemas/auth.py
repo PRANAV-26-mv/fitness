@@ -1,6 +1,8 @@
 from datetime import datetime
-from typing import Optional
-from pydantic import BaseModel, EmailStr, Field
+from typing import Dict, Optional
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from app.models.user import DEFAULT_USER_FEATURES
 
 
 class RegisterRequest(BaseModel):
@@ -48,6 +50,17 @@ class UserOut(BaseModel):
     theme_mode: str
     emergency_contact_name: Optional[str] = None
     emergency_contact_phone: Optional[str] = None
+    feature_flags: Dict[str, bool] = Field(default_factory=lambda: dict(DEFAULT_USER_FEATURES))
+
+    @field_validator("feature_flags", mode="before")
+    @classmethod
+    def _merge_default_features(cls, value):
+        merged = dict(DEFAULT_USER_FEATURES)
+        if isinstance(value, dict):
+            for key, flag in value.items():
+                if key in merged:
+                    merged[key] = bool(flag)
+        return merged
 
     model_config = {"from_attributes": True}
 

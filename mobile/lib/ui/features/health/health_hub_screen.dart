@@ -6,6 +6,7 @@ import '../../../core/theme/fitlife_tokens.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../core/fitlife_providers.dart';
+import '../auth/auth_provider.dart';
 
 class HealthHubScreen extends ConsumerStatefulWidget {
   const HealthHubScreen({super.key});
@@ -152,9 +153,16 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(authProvider).user;
+    if (user != null && !user.hasFeature('health_tracking')) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Health')),
+        body: const FeaturePausedView(featureName: 'Health'),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Health & Analytics'),
+        title: const Text('Health'),
         actions: [
           IconButton(
             tooltip: 'Breathing Exercise',

@@ -10,6 +10,14 @@ class UserModel {
     required this.themeMode,
     this.emergencyContactName,
     this.emergencyContactPhone,
+    this.featureFlags = const {
+      'equipment_scanner': true,
+      'personal_trainer': true,
+      'music_session': true,
+      'ai_coach': true,
+      'nutrition_scanner': true,
+      'health_tracking': true,
+    },
   });
 
   final int id;
@@ -22,12 +30,29 @@ class UserModel {
   final String themeMode;
   final String? emergencyContactName;
   final String? emergencyContactPhone;
+  final Map<String, bool> featureFlags;
 
   bool get isSuperAdmin =>
       role == 'super_admin' &&
       email.toLowerCase() == 'pranavmv2007@gmail.com';
 
+  bool hasFeature(String key) => isSuperAdmin || (featureFlags[key] ?? true);
+
   factory UserModel.fromJson(Map<String, dynamic> json) {
+    final rawFlags = json['feature_flags'];
+    final parsedFlags = <String, bool>{
+      'equipment_scanner': true,
+      'personal_trainer': true,
+      'music_session': true,
+      'ai_coach': true,
+      'nutrition_scanner': true,
+      'health_tracking': true,
+    };
+    if (rawFlags is Map) {
+      for (final entry in rawFlags.entries) {
+        parsedFlags[entry.key.toString()] = entry.value == true;
+      }
+    }
     return UserModel(
       id: json['id'] as int,
       email: json['email'] as String,
@@ -39,6 +64,7 @@ class UserModel {
       themeMode: json['theme_mode'] as String? ?? 'dark',
       emergencyContactName: json['emergency_contact_name'] as String?,
       emergencyContactPhone: json['emergency_contact_phone'] as String?,
+      featureFlags: parsedFlags,
     );
   }
 }

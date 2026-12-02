@@ -96,6 +96,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
+  Future<void> refreshCurrentUser() async {
+    if (!state.isAuthenticated) return;
+    try {
+      final user = await _repo.restoreSession();
+      if (user != null && mounted) {
+        state = state.copyWith(user: user);
+      }
+    } catch (_) {}
+  }
+
   Future<bool> login(String email, String password) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {

@@ -68,6 +68,9 @@ async def lifespan(_app: FastAPI):
                 conn.execute(text(f"ALTER TABLE users ADD COLUMN last_active_at {ts_type}"))
             if "last_active_endpoint" not in cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN last_active_endpoint VARCHAR(160)"))
+            if "feature_flags" not in cols:
+                default_col = "TEXT NOT NULL DEFAULT '{}'" if settings.is_sqlite else "JSONB NOT NULL DEFAULT '{}'::jsonb"
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN feature_flags {default_col}"))
     db = SessionLocal()
     try:
         seed_database(db)

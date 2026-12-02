@@ -8,6 +8,7 @@ import '../../../core/widgets/progress_ring.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../core/fitlife_providers.dart';
+import '../auth/auth_provider.dart';
 
 class HomeDashboardScreen extends ConsumerWidget {
   const HomeDashboardScreen({super.key});
@@ -24,6 +25,11 @@ class HomeDashboardScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final dashAsync = ref.watch(dashboardProvider);
     final planAsync = ref.watch(dailyPlanProvider);
+    final user = ref.watch(authProvider).user;
+    final canScanEquip = user?.hasFeature('equipment_scanner') ?? true;
+    final canTrainer = user?.hasFeature('personal_trainer') ?? true;
+    final canCoach = user?.hasFeature('ai_coach') ?? true;
+    final canNutrition = user?.hasFeature('nutrition_scanner') ?? true;
 
     return Scaffold(
       appBar: AppBar(
@@ -43,6 +49,7 @@ class HomeDashboardScreen extends ConsumerWidget {
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () {
+              ref.read(authProvider.notifier).refreshCurrentUser();
               ref.invalidate(dashboardProvider);
               ref.invalidate(dailyPlanProvider);
             },
@@ -138,12 +145,12 @@ class HomeDashboardScreen extends ConsumerWidget {
                                 style: Theme.of(context).textTheme.titleLarge),
                             const SizedBox(height: 4),
                             Text(
-                              'App-calculated from actual workout, water, nutrition & sleep records. Tap for breakdown.',
+                              'Tap for score details',
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                             const SizedBox(height: FitTokens.s8),
                             Text(
-                              'Tasks: ${tasks['completed']}/${tasks['total']} completed',
+                              'Tasks: ${tasks['completed']}/${tasks['total']} done',
                               style: const TextStyle(
                                 color: FitTokens.electricLime,
                                 fontWeight: FontWeight.w600,
@@ -172,12 +179,27 @@ class HomeDashboardScreen extends ConsumerWidget {
                         color: FitTokens.electricLime,
                         onTap: () => context.go('/workout'),
                       ),
-                      _QuickActionChip(
-                        icon: Icons.camera_alt_outlined,
-                        label: l10n.scanFood,
-                        color: FitTokens.softViolet,
-                        onTap: () => context.go('/nutrition'),
-                      ),
+                      if (canScanEquip)
+                        _QuickActionChip(
+                          icon: Icons.qr_code_scanner_rounded,
+                          label: 'Scan Equipment',
+                          color: FitTokens.hydrationCyan,
+                          onTap: () => context.push('/equipment-scan'),
+                        ),
+                      if (canTrainer)
+                        _QuickActionChip(
+                          icon: Icons.record_voice_over_rounded,
+                          label: 'Trainer Voice',
+                          color: FitTokens.softViolet,
+                          onTap: () => context.push('/trainer'),
+                        ),
+                      if (canNutrition)
+                        _QuickActionChip(
+                          icon: Icons.camera_alt_outlined,
+                          label: l10n.scanFood,
+                          color: FitTokens.softViolet,
+                          onTap: () => context.go('/nutrition'),
+                        ),
                       _QuickActionChip(
                         icon: Icons.water_drop_outlined,
                         label: '+250ml Water',
@@ -193,18 +215,20 @@ class HomeDashboardScreen extends ConsumerWidget {
                         color: FitTokens.emeraldSuccess,
                         onTap: () => _showWeightDialog(context, ref),
                       ),
-                      _QuickActionChip(
-                        icon: Icons.auto_awesome_rounded,
-                        label: l10n.askAiCoach,
-                        color: FitTokens.recoveryAmber,
-                        onTap: () => context.go('/coach'),
-                      ),
-                      _QuickActionChip(
-                        icon: Icons.calendar_today_outlined,
-                        label: l10n.viewSchedule,
-                        color: FitTokens.electricLime,
-                        onTap: () => context.go('/coach'),
-                      ),
+                      if (canCoach) ...[
+                        _QuickActionChip(
+                          icon: Icons.auto_awesome_rounded,
+                          label: l10n.askAiCoach,
+                          color: FitTokens.recoveryAmber,
+                          onTap: () => context.go('/coach'),
+                        ),
+                        _QuickActionChip(
+                          icon: Icons.calendar_today_outlined,
+                          label: l10n.viewSchedule,
+                          color: FitTokens.electricLime,
+                          onTap: () => context.go('/coach'),
+                        ),
+                      ],
                     ],
                   ),
                 ),

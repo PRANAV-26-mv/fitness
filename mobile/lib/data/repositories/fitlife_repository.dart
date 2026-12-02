@@ -159,6 +159,40 @@ class FitLifeRepository {
         (res.data as List).map((e) => Map<String, dynamic>.from(e as Map)));
   }
 
+  Future<List<Map<String, dynamic>>> getEquipmentCatalog() async {
+    final res = await _api.raw.get('/api/workouts/equipment/catalog');
+    final items = (res.data as Map)['items'] as List? ?? const [];
+    return List<Map<String, dynamic>>.from(
+        items.map((e) => Map<String, dynamic>.from(e as Map)));
+  }
+
+  Future<Map<String, dynamic>> scanEquipment({
+    List<int>? bytes,
+    String filename = 'equipment.jpg',
+    String? hint,
+  }) async {
+    final formData = FormData.fromMap({
+      if (hint != null && hint.isNotEmpty) 'hint': hint,
+      if (bytes != null && bytes.isNotEmpty)
+        'image': MultipartFile.fromBytes(bytes, filename: filename),
+    });
+    final res =
+        await _api.raw.post('/api/workouts/equipment/scan', data: formData);
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getPersonalTrainerSession({
+    String? language,
+  }) async {
+    final res = await _api.raw.get(
+      '/api/workouts/personal-trainer/session',
+      queryParameters: {
+        'language': ?language,
+      },
+    );
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
   // --- Nutrition, Food Scanner, Water ---
   Future<Map<String, dynamic>> getNutritionSummary() async {
     final res = await _api.raw.get('/api/nutrition/summary');
@@ -394,6 +428,18 @@ class FitLifeRepository {
       '/api/super-admin/users/$userId/status',
       data: {'is_active': isActive},
     );
+  }
+
+  Future<Map<String, bool>> setSuperAdminUserFeatures(
+    int userId,
+    Map<String, bool> featureFlags,
+  ) async {
+    final res = await _api.raw.patch(
+      '/api/super-admin/users/$userId/features',
+      data: {'feature_flags': featureFlags},
+    );
+    final rawFlags = (res.data as Map)['feature_flags'] as Map? ?? const {};
+    return rawFlags.map((k, v) => MapEntry(k.toString(), v == true));
   }
 
   Future<List<Map<String, dynamic>>> getSuperAdminActiveUsers() async {

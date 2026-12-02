@@ -68,13 +68,13 @@ class WelcomeScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: FitTokens.s24),
                           Text(
-                            'Your day, body & nutrition synchronized by one intelligent engine.',
+                            'Fit, nourished & organized — one simple tap away.',
                             style: textTheme.displaySmall
                                 ?.copyWith(fontSize: 28, height: 1.15),
                           ),
-                          const SizedBox(height: FitTokens.s12),
+                          const SizedBox(height: FitTokens.s8),
                           Text(
-                            'Adaptive workouts, Indian & global nutrition scanning, smart daily scheduling, and Tamil/English AI coaching.',
+                            'Workouts, equipment scan, meals, music & voice coach.',
                             style: textTheme.bodyMedium,
                           ),
                           const SizedBox(height: FitTokens.s24),
@@ -90,23 +90,23 @@ class WelcomeScreen extends StatelessWidget {
                                   color: FitTokens.electricLime,
                                   title: 'AI Daily Life Intelligence Engine',
                                   subtitle:
-                                      'Coordinates college, work, workouts, meals & sleep without overload.',
+                                      'Smart schedule for workouts, meals & sleep.',
                                 ),
                                 Divider(height: 24),
                                 _PillarRow(
-                                  icon: Icons.restaurant_menu_rounded,
+                                  icon: Icons.qr_code_scanner_rounded,
                                   color: FitTokens.softViolet,
-                                  title: 'Indian & Budget-Smart Nutrition',
+                                  title: 'Equipment & Food Scanner',
                                   subtitle:
-                                      'Idli, dosa, sambar, chapati, dal & photo-guided calorie macros.',
+                                      'Instant workout steps & calorie burn.',
                                 ),
                                 Divider(height: 24),
                                 _PillarRow(
-                                  icon: Icons.fitness_center_rounded,
+                                  icon: Icons.record_voice_over_rounded,
                                   color: FitTokens.emeraldSuccess,
-                                  title: 'Recovery-Aware Training & Pose AI',
+                                  title: 'Speaking Trainer & Music',
                                   subtitle:
-                                      'Live guided sessions with soreness & sleep protection.',
+                                      'Live voice encouragement & BPM beats.',
                                 ),
                               ],
                             ),

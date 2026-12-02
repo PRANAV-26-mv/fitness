@@ -5,6 +5,15 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
 
+DEFAULT_USER_FEATURES = {
+    "equipment_scanner": True,
+    "personal_trainer": True,
+    "music_session": True,
+    "ai_coach": True,
+    "nutrition_scanner": True,
+    "health_tracking": True,
+}
+
 
 class User(TimestampMixin, Base):
     __tablename__ = "users"
@@ -25,6 +34,9 @@ class User(TimestampMixin, Base):
     theme_mode: Mapped[str] = mapped_column(String(16), default="dark", nullable=False)
     emergency_contact_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     emergency_contact_phone: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    feature_flags: Mapped[dict] = mapped_column(
+        JSON, default=lambda: dict(DEFAULT_USER_FEATURES), nullable=False
+    )
 
     profile: Mapped[Optional["UserProfile"]] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan"

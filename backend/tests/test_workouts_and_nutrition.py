@@ -161,3 +161,33 @@ def test_workout_music_auto_mapping(client):
 
     cooldown_map = client.get("/api/music/auto-map?phase=cooldown", headers=h).json()
     assert cooldown_map["recommended_track"]["id"] == "cooldown_drift"
+
+
+def test_equipment_scan_and_personal_trainer_session(client):
+    h = _auth_headers(client, "equip_user@example.com")
+
+    catalog = client.get("/api/workouts/equipment/catalog", headers=h)
+    assert catalog.status_code == 200
+    assert len(catalog.json()["items"]) >= 8
+
+    scan = client.post(
+        "/api/workouts/equipment/scan",
+        headers=h,
+        files={"image": ("treadmill.jpg", b"mock-image-bytes", "image/jpeg")},
+        data={"hint": "treadmill"},
+    )
+    assert scan.status_code == 200
+    data = scan.json()
+    assert data["equipment_name"] == "Treadmill"
+    assert data["calories_per_10min"] > 0
+    assert data["calories_per_30min"] > data["calories_per_10min"]
+    assert len(data["features"]) >= 2
+    assert len(data["workouts_to_do"]) >= 1
+    assert data["trainer_good_words"]
+
+    trainer = client.get("/api/workouts/personal-trainer/session?language=en", headers=h)
+    assert trainer.status_code == 200
+    t_data = trainer.json()
+    assert "phases" in t_data
+    assert "active" in t_data["phases"]
+    assert len(t_data["phases"]["active"]) >= 1

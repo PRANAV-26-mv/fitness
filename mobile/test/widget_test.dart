@@ -12,13 +12,16 @@ import 'package:fitlife_ai/l10n/app_localizations.dart';
 import 'package:fitlife_ai/main.dart';
 import 'package:fitlife_ai/core/network/api_client.dart';
 import 'package:fitlife_ai/core/services/music_player_service.dart';
+import 'package:fitlife_ai/core/services/trainer_voice_service.dart';
 import 'package:fitlife_ai/core/storage/secure_storage.dart';
 import 'package:fitlife_ai/domain/models/user_models.dart';
 import 'package:fitlife_ai/ui/features/auth/auth_provider.dart';
 import 'package:fitlife_ai/ui/features/auth/login_register_screen.dart';
 import 'package:fitlife_ai/ui/features/auth/service_stopped_screen.dart';
 import 'package:fitlife_ai/ui/features/auth/welcome_screen.dart';
+import 'package:fitlife_ai/ui/features/workout/equipment_scanner_screen.dart';
 import 'package:fitlife_ai/ui/features/workout/music_session_sheet.dart';
+import 'package:fitlife_ai/ui/features/workout/personal_trainer_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _InMemoryTokenStorage extends SecureTokenStorage {
@@ -299,5 +302,68 @@ void main() {
     expect(find.text('Frosted Card'), findsOneWidget);
     await tester.tap(find.text('Glass Pill'));
     expect(tapped, isTrue);
+  });
+
+  test('UserModel.hasFeature respects Super Admin checkboxes by user ID', () {
+    final controlledUser = UserModel.fromJson({
+      'id': 7,
+      'email': 'member@example.com',
+      'full_name': 'Member',
+      'role': 'user',
+      'feature_flags': {
+        'equipment_scanner': false,
+        'personal_trainer': true,
+      },
+    });
+    expect(controlledUser.hasFeature('equipment_scanner'), isFalse);
+    expect(controlledUser.hasFeature('personal_trainer'), isTrue);
+
+    final admin = UserModel.fromJson({
+      'id': 1,
+      'email': 'pranavmv2007@gmail.com',
+      'full_name': 'Pranav',
+      'role': 'super_admin',
+      'feature_flags': {'equipment_scanner': false},
+    });
+    expect(admin.hasFeature('equipment_scanner'), isTrue);
+  });
+
+  testWidgets('PersonalTrainerScreen speaks good words cleanly',
+      (tester) async {
+    final trainerNotifier = TrainerVoiceNotifier(enableNativeTts: false);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          trainerVoiceProvider.overrideWith((_) => trainerNotifier),
+        ],
+        child: MaterialApp(
+          theme: FitLifeTheme.dark(),
+          home: const PersonalTrainerScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Personal Trainer'), findsOneWidget);
+    expect(find.text('Good Word'), findsOneWidget);
+
+    await tester.tap(find.text('Push Set'));
+    await tester.pumpAndSettle();
+    expect(trainerNotifier.state.phase, 'active');
+  });
+
+  testWidgets('EquipmentScannerScreen renders camera scan and quick equipment chips',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: FitLifeTheme.dark(),
+          home: const EquipmentScannerScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Equipment Scanner'), findsOneWidget);
+    expect(find.text('Camera Scan'), findsOneWidget);
+    expect(find.text('Dumbbell'), findsOneWidget);
   });
 }

@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
@@ -25,6 +25,11 @@ from app.schemas.workout import (
     WorkoutGenerateRequest,
     WorkoutPlanOut,
     WorkoutSessionOut,
+)
+from app.services.equipment_service import (
+    EQUIPMENT_CATALOG,
+    get_trainer_session_script,
+    scan_equipment_image,
 )
 from app.services.workout_engine import (
     generate_workout_horizon,
@@ -392,3 +397,32 @@ def get_personal_records(
         }
         for r in rows
     ]
+
+
+@workouts_router.get("/equipment/catalog")
+def list_equipment_catalog(
+    _current_user: User = Depends(get_current_user),
+):
+    return {"items": EQUIPMENT_CATALOG}
+
+
+@workouts_router.post("/equipment/scan")
+async def scan_equipment(
+    image: Optional[UploadFile] = File(default=None),
+    hint: Optional[str] = Form(default=None),
+    _current_user: User = Depends(get_current_user),
+):
+    raw_bytes = await image.read() if image else b""
+    filename = image.filename if image and image.filename else "equipment.jpg"
+    return scan_equipment_image(image_bytes=raw_bytes, filename=filename, hint_text=hint)
+
+
+@workouts_router.get("/personal-trainer/session")
+def get_personal_trainer_session(
+    language: Optional[str] = Query(default=None),
+    current_user: User = Depends(get_current_user),
+):
+    return get_trainer_session_script(
+        user_name=current_user.full_name,
+        language=language or current_user.preferred_language,
+    )

@@ -6,6 +6,7 @@ import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/progress_ring.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../core/fitlife_providers.dart';
+import '../auth/auth_provider.dart';
 
 class NutritionHubScreen extends ConsumerStatefulWidget {
   const NutritionHubScreen({super.key});
@@ -178,10 +179,17 @@ class _NutritionHubScreenState extends ConsumerState<NutritionHubScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(authProvider).user;
+    if (user != null && !user.hasFeature('nutrition_scanner')) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Nutrition')),
+        body: const FeaturePausedView(featureName: 'Nutrition'),
+      );
+    }
     final summaryAsync = ref.watch(nutritionSummaryProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Nutrition & Food AI'),
+        title: const Text('Nutrition'),
         actions: [
           FilledButton.icon(
             onPressed: _openScanner,

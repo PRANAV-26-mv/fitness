@@ -13,6 +13,8 @@ import '../features/nutrition/nutrition_hub_screen.dart';
 import '../features/onboarding/onboarding_wizard_screen.dart';
 import '../features/profile/profile_screen.dart';
 import '../features/super_admin/super_admin_dashboard_screen.dart';
+import '../features/workout/equipment_scanner_screen.dart';
+import '../features/workout/personal_trainer_screen.dart';
 import '../features/workout/workout_hub_screen.dart';
 import 'main_shell.dart';
 
@@ -119,6 +121,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/super-admin',
         pageBuilder: (_, s) => _smoothPage(s, const SuperAdminDashboardScreen()),
+      ),
+      GoRoute(
+        path: '/equipment-scan',
+        pageBuilder: (_, s) => _smoothPage(s, const EquipmentScannerScreen()),
+      ),
+      GoRoute(
+        path: '/trainer',
+        pageBuilder: (_, s) => _smoothPage(s, const PersonalTrainerScreen()),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => MainShell(navigationShell: shell),

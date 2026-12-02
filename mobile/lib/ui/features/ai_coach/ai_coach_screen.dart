@@ -4,6 +4,7 @@ import '../../../core/theme/fitlife_tokens.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../core/fitlife_providers.dart';
+import '../auth/auth_provider.dart';
 
 class AiCoachScreen extends ConsumerStatefulWidget {
   const AiCoachScreen({super.key});
@@ -100,10 +101,17 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen>
 
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(authProvider).user;
+    if (user != null && !user.hasFeature('ai_coach')) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('AI Coach')),
+        body: const FeaturePausedView(featureName: 'AI Coach'),
+      );
+    }
     final planAsync = ref.watch(dailyPlanProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AI Coach & Daily Engine'),
+        title: const Text('AI Coach'),
         bottom: TabBar(
           controller: _tabs,
           tabs: const [

@@ -20,6 +20,8 @@ class _SuperAdminDashboardScreenState
     with SingleTickerProviderStateMixin {
   late final TabController _tabs = TabController(length: 4, vsync: this);
   final _msgCtrl = TextEditingController();
+  final _userSearchCtrl = TextEditingController();
+  String _userFilter = '';
   Map<String, dynamic>? _overview;
   List<Map<String, dynamic>> _activeUsers = [];
   List<Map<String, dynamic>> _logins = [];
@@ -39,7 +41,84 @@ class _SuperAdminDashboardScreenState
   void dispose() {
     _tabs.dispose();
     _msgCtrl.dispose();
+    _userSearchCtrl.dispose();
     super.dispose();
+  }
+
+  static const _featureLabels = <String, String>{
+    'equipment_scanner': 'Equipment Scanner',
+    'personal_trainer': 'Personal Trainer Voice',
+    'music_session': 'Workout Music Session',
+    'ai_coach': 'AI Coach',
+    'nutrition_scanner': 'Nutrition & Food Scan',
+    'health_tracking': 'Health & Sleep Tracking',
+  };
+
+  Future<void> _openUserFeaturesSheet(Map<String, dynamic> userRow) async {
+    final userId = userRow['id'] as int;
+    final rawFlags = userRow['feature_flags'] as Map? ?? const {};
+    final localFlags = <String, bool>{
+      for (final k in _featureLabels.keys) k: rawFlags[k] != false,
+    };
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: const EdgeInsets.all(FitTokens.s16),
+          child: GlassCard(
+            useBlur: true,
+            blurSigma: 14,
+            borderRadius: FitTokens.r24,
+            accentBorder: FitTokens.electricLime.withValues(alpha: 0.45),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'ID #$userId • ${userRow['full_name']}',
+                  style: Theme.of(ctx).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${userRow['email']}',
+                  style: Theme.of(ctx).textTheme.bodyMedium,
+                ),
+                const Divider(height: 20),
+                ..._featureLabels.entries.map(
+                  (entry) => CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(entry.value),
+                    value: localFlags[entry.key] ?? true,
+                    onChanged: userRow['role'] == 'super_admin'
+                        ? null
+                        : (checked) async {
+                            final nextVal = checked == true;
+                            setModalState(() => localFlags[entry.key] = nextVal);
+                            final saved = await ref
+                                .read(fitLifeRepositoryProvider)
+                                .setSuperAdminUserFeatures(userId, localFlags);
+                            if (mounted) {
+                              setState(() {
+                                userRow['feature_flags'] = saved;
+                              });
+                            }
+                          },
+                  ),
+                ),
+                const SizedBox(height: FitTokens.s8),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _loadAll() async {
@@ -305,39 +384,91 @@ class _SuperAdminDashboardScreenState
                               );
                             },
                           ),
-                          ListView.builder(
-                            padding: const EdgeInsets.all(FitTokens.s12),
-                            itemCount: _users.length,
-                            itemBuilder: (_, i) {
-                              final u = _users[i];
-                              final active = u['is_active'] == true;
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: GlassCard(
-                                  child: ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    title:
-                                        Text('${u['full_name']} (${u['role']})'),
-                                    subtitle: Text(
-                                      '${u['email']}\nLast login: ${u['last_login_at'] ?? 'Never'}',
-                                    ),
-                                    trailing: Switch(
-                                      value: active,
-                                      onChanged: u['role'] == 'super_admin'
-                                          ? null
-                                          : (val) async {
-                                              await ref
-                                                  .read(
-                                                      fitLifeRepositoryProvider)
-                                                  .setSuperAdminUserActive(
-                                                      u['id'] as int, val);
-                                              _loadAll();
-                                            },
-                                    ),
+                          Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                    FitTokens.s12, FitTokens.s12, FitTokens.s12, 0),
+                                child: TextField(
+                                  controller: _userSearchCtrl,
+                                  decoration: const InputDecoration(
+                                    isDense: true,
+                                    labelText: 'Find User by ID or Email',
+                                    prefixIcon: Icon(Icons.search_rounded),
                                   ),
+                                  onChanged: (v) => setState(
+                                      () => _userFilter = v.trim().toLowerCase()),
                                 ),
-                              );
-                            },
+                              ),
+                              Expanded(
+                                child: Builder(
+                                  builder: (_) {
+                                    final filtered = _users.where((u) {
+                                      if (_userFilter.isEmpty) return true;
+                                      return '${u['id']}'.contains(_userFilter) ||
+                                          '${u['email']}'
+                                              .toLowerCase()
+                                              .contains(_userFilter) ||
+                                          '${u['full_name']}'
+                                              .toLowerCase()
+                                              .contains(_userFilter);
+                                    }).toList();
+                                    return ListView.builder(
+                                      padding: const EdgeInsets.all(FitTokens.s12),
+                                      itemCount: filtered.length,
+                                      itemBuilder: (_, i) {
+                                        final u = filtered[i];
+                                        final active = u['is_active'] == true;
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 8),
+                                          child: GlassCard(
+                                            child: ListTile(
+                                              contentPadding: EdgeInsets.zero,
+                                              title: Text(
+                                                  'ID #${u['id']} • ${u['full_name']}'),
+                                              subtitle: Text(
+                                                '${u['email']} (${u['role']})\nLast login: ${u['last_login_at'] ?? 'Never'}',
+                                              ),
+                                              trailing: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  IconButton(
+                                                    tooltip: 'Session Controls',
+                                                    icon: const Icon(
+                                                      Icons.checklist_rounded,
+                                                      color: FitTokens
+                                                          .hydrationCyan,
+                                                    ),
+                                                    onPressed: () =>
+                                                        _openUserFeaturesSheet(u),
+                                                  ),
+                                                  Switch(
+                                                    value: active,
+                                                    onChanged: u['role'] ==
+                                                            'super_admin'
+                                                        ? null
+                                                        : (val) async {
+                                                            await ref
+                                                                .read(
+                                                                    fitLifeRepositoryProvider)
+                                                                .setSuperAdminUserActive(
+                                                                    u['id'] as int,
+                                                                    val);
+                                                            _loadAll();
+                                                          },
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),

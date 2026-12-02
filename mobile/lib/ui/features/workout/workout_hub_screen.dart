@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/services/music_player_service.dart';
 import '../../../core/theme/fitlife_tokens.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../core/fitlife_providers.dart';
+import '../auth/auth_provider.dart';
 import 'music_session_sheet.dart';
 
 class WorkoutHubScreen extends ConsumerStatefulWidget {
@@ -36,17 +38,35 @@ class _WorkoutHubScreenState extends ConsumerState<WorkoutHubScreen> {
   @override
   Widget build(BuildContext context) {
     final planAsync = ref.watch(todayWorkoutProvider);
+    final user = ref.watch(authProvider).user;
+    final canScanEquip = user?.hasFeature('equipment_scanner') ?? true;
+    final canTrainer = user?.hasFeature('personal_trainer') ?? true;
+    final canMusic = user?.hasFeature('music_session') ?? true;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AI Workout Planner'),
+        title: const Text('Workouts'),
         actions: [
+          if (canScanEquip)
+            IconButton(
+              tooltip: 'Scan Equipment',
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              onPressed: () => context.push('/equipment-scan'),
+            ),
+          if (canTrainer)
+            IconButton(
+              tooltip: 'Personal Trainer',
+              icon: const Icon(Icons.record_voice_over_rounded),
+              onPressed: () => context.push('/trainer'),
+            ),
+          if (canMusic)
+            IconButton(
+              tooltip: 'Music Session',
+              icon: const Icon(Icons.music_note_rounded),
+              onPressed: () => showMusicSessionSheet(context),
+            ),
           IconButton(
-            tooltip: 'Music Session',
-            icon: const Icon(Icons.music_note_rounded),
-            onPressed: () => showMusicSessionSheet(context),
-          ),
-          IconButton(
-            tooltip: 'AI Pose Coach',
+            tooltip: 'Pose Coach',
             icon: const Icon(Icons.accessibility_new_rounded),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const PoseCoachScreen()),
@@ -133,10 +153,67 @@ class _WorkoutHubScreenState extends ConsumerState<WorkoutHubScreen> {
                   ],
                 ),
               ),
+              if (canScanEquip || canTrainer) ...[
+                const SizedBox(height: FitTokens.s16),
+                Row(
+                  children: [
+                    if (canScanEquip)
+                      Expanded(
+                        child: GlassCard(
+                          tintColor: FitTokens.hydrationCyan,
+                          onTap: () => context.push('/equipment-scan'),
+                          child: const Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.qr_code_scanner_rounded,
+                                  color: FitTokens.hydrationCyan),
+                              SizedBox(height: 6),
+                              Text(
+                                'Scan Equipment',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              Text(
+                                'Workouts & calories',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (canScanEquip && canTrainer)
+                      const SizedBox(width: FitTokens.s12),
+                    if (canTrainer)
+                      Expanded(
+                        child: GlassCard(
+                          tintColor: FitTokens.softViolet,
+                          onTap: () => context.push('/trainer'),
+                          child: const Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.record_voice_over_rounded,
+                                  color: FitTokens.softViolet),
+                              SizedBox(height: 6),
+                              Text(
+                                'Personal Trainer',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              Text(
+                                'Voice coach & boost',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              if (canMusic) ...[
+                const SizedBox(height: FitTokens.s16),
+                const MusicSessionCard(compact: true),
+              ],
               const SizedBox(height: FitTokens.s16),
-              const MusicSessionCard(compact: true),
-              const SizedBox(height: FitTokens.s16),
-              Text('Warm-Up • Main • Cool-Down',
+              Text('Workout Steps',
                   style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: FitTokens.s8),
               ...exercises.map((item) {

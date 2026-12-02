@@ -163,3 +163,41 @@ class DataProvenancePill extends StatelessWidget {
     );
   }
 }
+
+class FeaturePausedView extends StatelessWidget {
+  const FeaturePausedView({super.key, required this.featureName});
+
+  final String featureName;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(FitTokens.s24),
+        child: GlassCard(
+          accentBorder: FitTokens.recoveryAmber.withValues(alpha: 0.45),
+          padding: const EdgeInsets.all(FitTokens.s24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.lock_outline_rounded,
+                  size: 40, color: FitTokens.recoveryAmber),
+              const SizedBox(height: FitTokens.s12),
+              Text(
+                '$featureName Paused',
+                style: Theme.of(context).textTheme.titleLarge,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: FitTokens.s8),
+              Text(
+                'Disabled by admin for your session.',
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
