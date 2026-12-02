@@ -291,14 +291,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             label: const Text('Secure Logout'),
           ),
           const SizedBox(height: FitTokens.s12),
-          TextButton(
-            onPressed: () async {
-              await ref.read(authProvider.notifier).deleteAccount();
-              if (context.mounted) context.go('/welcome');
-            },
-            child: const Text('Delete Account Permanently',
-                style: TextStyle(color: FitTokens.coralAlert)),
-          ),
+          if (auth.user?.isSuperAdmin == true)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: FitTokens.s8),
+              child: Text(
+                'Protected Super Admin Account (pranavmv2007@gmail.com) cannot be deleted.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: FitTokens.electricLime),
+              ),
+            )
+          else
+            TextButton(
+              onPressed: () async {
+                await ref.read(authProvider.notifier).deleteAccount();
+                if (context.mounted) context.go('/welcome');
+              },
+              child: const Text('Delete Account Permanently',
+                  style: TextStyle(color: FitTokens.coralAlert)),
+            ),
         ],
       ),
     );

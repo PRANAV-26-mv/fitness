@@ -150,6 +150,11 @@ def test_super_admin_exclusive_email_active_users_and_kill_switch(client):
     # Normal user works again after resume
     assert client.get("/api/health/dashboard", headers=user_headers).status_code == 200
 
+    # Primary Super Admin CANNOT delete their own super_admin account
+    del_admin = client.delete("/api/auth/account", headers=admin_headers)
+    assert del_admin.status_code == 403
+    assert "protected" in del_admin.json()["detail"].lower()
+
     # Dedicated standalone Super Admin web portal serves HTML cleanly
     portal = client.get("/super-admin")
     assert portal.status_code == 200

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, is_primary_super_admin
 from app.core.security import create_token, decode_token, hash_password, verify_password
 from app.db.session import get_db
 from app.models.user import PasswordResetToken, PlatformControl, RefreshToken, User, UserProfile
@@ -408,6 +408,11 @@ def get_me(current_user: User = Depends(get_current_user)):
 
 @router.delete("/account")
 def delete_account(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if is_primary_super_admin(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Primary Super Admin account is protected and cannot be deleted.",
+        )
     db.delete(current_user)
     db.commit()
     return {"status": "deleted", "message": "Account and all associated personal data deleted permanently."}

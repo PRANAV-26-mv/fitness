@@ -203,6 +203,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> deleteAccount() async {
+    if (state.user?.isSuperAdmin == true) {
+      throw Exception('Protected Super Admin account cannot be deleted.');
+    }
     await _repo.deleteAccount();
     state = const AuthState(isInitialized: true);
   }
