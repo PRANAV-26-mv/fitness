@@ -143,28 +143,32 @@ class _LoginRegisterScreenState extends ConsumerState<LoginRegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => context.go('/welcome'),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Server URL',
-            icon: const Icon(Icons.dns_outlined),
-            onPressed: () => showServerUrlDialog(context),
+    return GlassBackdrop.ensure(
+      context: context,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: () => context.go('/welcome'),
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(FitTokens.s24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: GlassCard(
-                padding: const EdgeInsets.all(FitTokens.s24),
+          actions: [
+            IconButton(
+              tooltip: 'Server URL',
+              icon: const Icon(Icons.dns_outlined),
+              onPressed: () => showServerUrlDialog(context),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(FitTokens.s24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: GlassCard(
+                  blurSigma: 24,
+                  accentBorder: FitTokens.softViolet.withValues(alpha: 0.35),
+                  padding: const EdgeInsets.all(FitTokens.s24),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -294,6 +298,7 @@ class _LoginRegisterScreenState extends ConsumerState<LoginRegisterScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }

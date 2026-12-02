@@ -45,26 +45,30 @@ class _ServiceStoppedScreenState extends ConsumerState<ServiceStoppedScreen> {
     final msg = ref.watch(serviceBlockedMessageProvider) ??
         'FitLife AI is temporarily paused for an app update. Please try again shortly.';
 
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        actions: [
-          IconButton(
-            tooltip: 'Server URL',
-            icon: const Icon(Icons.dns_outlined),
-            onPressed: () => showServerUrlDialog(context),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Padding(
-              padding: const EdgeInsets.all(FitTokens.s24),
-              child: GlassCard(
-                accentBorder: FitTokens.coralAlert.withValues(alpha: 0.55),
+    return GlassBackdrop.ensure(
+      context: context,
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          actions: [
+            IconButton(
+              tooltip: 'Server URL',
+              icon: const Icon(Icons.dns_outlined),
+              onPressed: () => showServerUrlDialog(context),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Padding(
                 padding: const EdgeInsets.all(FitTokens.s24),
+                child: GlassCard(
+                  tintColor: FitTokens.coralAlert,
+                  blurSigma: 24,
+                  accentBorder: FitTokens.coralAlert.withValues(alpha: 0.55),
+                  padding: const EdgeInsets.all(FitTokens.s24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -116,6 +120,7 @@ class _ServiceStoppedScreenState extends ConsumerState<ServiceStoppedScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

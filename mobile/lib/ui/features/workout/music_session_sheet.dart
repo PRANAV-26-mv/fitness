@@ -15,11 +15,13 @@ class MusicSessionCard extends ConsumerWidget {
     final notifier = ref.read(musicSessionProvider.notifier);
     final track = music.currentTrack;
 
+    final activeAccent =
+        music.isPlaying ? FitTokens.electricLime : FitTokens.softViolet;
+
     return GlassCard(
-      accentBorder: (music.isPlaying
-              ? FitTokens.electricLime
-              : FitTokens.softViolet)
-          .withValues(alpha: 0.45),
+      tintColor: activeAccent,
+      blurSigma: 22,
+      accentBorder: activeAccent.withValues(alpha: 0.45),
       padding: EdgeInsets.all(compact ? FitTokens.s12 : FitTokens.s16),
       onTap: () => showMusicSessionSheet(context),
       child: Row(
@@ -161,6 +163,9 @@ class _MusicSessionSheet extends ConsumerWidget {
       minChildSize: 0.5,
       maxChildSize: 0.92,
       builder: (context, scrollCtrl) => GlassCard(
+        tintColor: FitTokens.softViolet,
+        blurSigma: 28,
+        accentBorder: FitTokens.softViolet.withValues(alpha: 0.35),
         borderRadius: FitTokens.r24,
         padding: const EdgeInsets.all(FitTokens.s20),
         child: ListView(

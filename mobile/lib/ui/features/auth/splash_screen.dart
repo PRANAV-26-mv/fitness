@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/fitlife_tokens.dart';
+import '../../../core/widgets/glass_card.dart';
 import 'auth_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -48,49 +49,62 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: FadeTransition(
-          opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-          child: ScaleTransition(
-            scale: Tween(begin: 0.9, end: 1.0).animate(
-              CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 84,
-                  height: 84,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [FitTokens.electricLime, FitTokens.softViolet],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(FitTokens.r24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: FitTokens.electricLime.withValues(alpha: 0.25),
-                        blurRadius: 28,
-                        offset: const Offset(0, 10),
+    return GlassBackdrop.ensure(
+      context: context,
+      child: Scaffold(
+        body: Center(
+          child: FadeTransition(
+            opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+            child: ScaleTransition(
+              scale: Tween(begin: 0.9, end: 1.0).animate(
+                CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
+              ),
+              child: GlassCard(
+                blurSigma: 26,
+                borderRadius: FitTokens.r24,
+                accentBorder: FitTokens.electricLime.withValues(alpha: 0.35),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: FitTokens.s32,
+                  vertical: FitTokens.s32,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 84,
+                      height: 84,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [FitTokens.electricLime, FitTokens.softViolet],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(FitTokens.r24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: FitTokens.electricLime.withValues(alpha: 0.35),
+                            blurRadius: 28,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.bolt_rounded,
-                    size: 44,
-                    color: FitTokens.darkBg,
-                  ),
+                      child: const Icon(
+                        Icons.bolt_rounded,
+                        size: 44,
+                        color: FitTokens.darkBg,
+                      ),
+                    ),
+                    const SizedBox(height: FitTokens.s20),
+                    Text('FITLIFE AI',
+                        style: Theme.of(context).textTheme.displaySmall),
+                    const SizedBox(height: FitTokens.s8),
+                    Text(
+                      'Your Personal AI Fitness & Lifestyle Coach.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: FitTokens.s20),
-                Text('FITLIFE AI', style: Theme.of(context).textTheme.displaySmall),
-                const SizedBox(height: FitTokens.s8),
-                Text(
-                  'Your Personal AI Fitness & Lifestyle Coach.',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ],
+              ),
             ),
           ),
         ),

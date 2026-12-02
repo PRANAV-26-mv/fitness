@@ -19,9 +19,9 @@ class FitLifeTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: FitTokens.darkBg,
+      scaffoldBackgroundColor: Colors.transparent,
       cardColor: FitTokens.darkSurface,
-      dividerColor: FitTokens.darkBorder,
+      dividerColor: Colors.white.withValues(alpha: 0.10),
       textTheme: _buildTextTheme(
         FitTokens.textPrimaryDark,
         FitTokens.textSecondaryDark,
@@ -34,13 +34,33 @@ class FitLifeTheme {
         titleTextStyle: TextStyle(
           color: FitTokens.textPrimaryDark,
           fontSize: 20,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: const Color(0xE6151A28),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(FitTokens.r24),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xEB181E2E),
+        contentTextStyle: const TextStyle(color: FitTokens.textPrimaryDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(FitTokens.r16),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: FitTokens.darkSurface.withValues(alpha: 0.94),
-        indicatorColor: FitTokens.electricLime.withValues(alpha: 0.16),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        indicatorColor: FitTokens.electricLime.withValues(alpha: 0.18),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(FitTokens.r16),
+        ),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
@@ -63,18 +83,18 @@ class FitLifeTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: FitTokens.darkSurfaceElevated,
+        fillColor: Colors.white.withValues(alpha: 0.06),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(FitTokens.r16),
-          borderSide: const BorderSide(color: FitTokens.darkBorder),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(FitTokens.r16),
-          borderSide: const BorderSide(color: FitTokens.darkBorder),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(FitTokens.r16),
-          borderSide: const BorderSide(color: FitTokens.electricLime, width: 1.5),
+          borderSide: const BorderSide(color: FitTokens.electricLime, width: 1.6),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: FitTokens.s16,
@@ -98,8 +118,9 @@ class FitLifeTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white.withValues(alpha: 0.05),
           foregroundColor: FitTokens.textPrimaryDark,
-          side: const BorderSide(color: FitTokens.darkBorder),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
           minimumSize: const Size(0, 50),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(FitTokens.r16),
@@ -126,9 +147,9 @@ class FitLifeTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: FitTokens.lightBg,
+      scaffoldBackgroundColor: Colors.transparent,
       cardColor: FitTokens.lightSurface,
-      dividerColor: FitTokens.lightBorder,
+      dividerColor: Colors.black.withValues(alpha: 0.08),
       textTheme: _buildTextTheme(
         FitTokens.textPrimaryLight,
         FitTokens.textSecondaryLight,
@@ -141,13 +162,32 @@ class FitLifeTheme {
         titleTextStyle: TextStyle(
           color: FitTokens.textPrimaryLight,
           fontSize: 20,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white.withValues(alpha: 0.90),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(FitTokens.r24),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.95)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: FitTokens.darkBg.withValues(alpha: 0.92),
+        contentTextStyle: const TextStyle(color: FitTokens.textPrimaryDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(FitTokens.r16),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: FitTokens.lightSurface.withValues(alpha: 0.96),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         indicatorColor: FitTokens.electricLimeAccessible.withValues(alpha: 0.16),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(FitTokens.r16),
+        ),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
@@ -170,20 +210,20 @@ class FitLifeTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: FitTokens.lightSurfaceElevated,
+        fillColor: Colors.white.withValues(alpha: 0.72),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(FitTokens.r16),
-          borderSide: const BorderSide(color: FitTokens.lightBorder),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.9)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(FitTokens.r16),
-          borderSide: const BorderSide(color: FitTokens.lightBorder),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.9)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(FitTokens.r16),
           borderSide: const BorderSide(
             color: FitTokens.electricLimeAccessible,
-            width: 1.5,
+            width: 1.6,
           ),
         ),
         contentPadding: const EdgeInsets.symmetric(
@@ -208,8 +248,9 @@ class FitLifeTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white.withValues(alpha: 0.55),
           foregroundColor: FitTokens.textPrimaryLight,
-          side: const BorderSide(color: FitTokens.lightBorder),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.85)),
           minimumSize: const Size(0, 50),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(FitTokens.r16),

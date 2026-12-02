@@ -103,7 +103,9 @@ class HomeDashboardScreen extends ConsumerWidget {
 
                 // Fitness Score Hero Card
                 GlassCard(
-                  accentBorder: FitTokens.electricLime.withValues(alpha: 0.35),
+                  tintColor: FitTokens.electricLime,
+                  blurSigma: 24,
+                  accentBorder: FitTokens.electricLime.withValues(alpha: 0.42),
                   onTap: () => _showScoreExplanation(context, scoreMap),
                   child: Row(
                     children: [
@@ -214,6 +216,7 @@ class HomeDashboardScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: GlassCard(
+                        tintColor: FitTokens.recoveryAmber,
                         onTap: () => context.go('/nutrition'),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,6 +245,7 @@ class HomeDashboardScreen extends ConsumerWidget {
                     const SizedBox(width: FitTokens.s12),
                     Expanded(
                       child: GlassCard(
+                        tintColor: FitTokens.hydrationCyan,
                         onTap: () async {
                           await ref.read(fitLifeRepositoryProvider).addWater(250);
                           ref.invalidate(dashboardProvider);
@@ -718,10 +722,11 @@ class _QuickActionChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(right: FitTokens.s8),
-      child: ActionChip(
-        avatar: Icon(icon, size: 18, color: color),
-        label: Text(label),
-        onPressed: onTap,
+      child: GlassPill(
+        icon: icon,
+        label: label,
+        accentColor: color,
+        onTap: onTap,
       ),
     );
   }

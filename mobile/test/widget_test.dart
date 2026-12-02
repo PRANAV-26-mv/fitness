@@ -3,6 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fitlife_ai/core/theme/fitlife_theme.dart';
+import 'package:fitlife_ai/core/theme/fitlife_tokens.dart';
+import 'package:fitlife_ai/core/widgets/glass_card.dart';
 import 'package:fitlife_ai/core/widgets/progress_ring.dart';
 import 'package:fitlife_ai/core/widgets/state_views.dart';
 import 'package:fitlife_ai/l10n/app_localizations.dart';
@@ -246,5 +248,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Twilight Recovery Drift'), findsOneWidget);
     expect(find.text('72 BPM'), findsOneWidget);
+  });
+
+  testWidgets('GlassBackdrop, GlassCard, and GlassPill render cleanly',
+      (tester) async {
+    var tapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: FitLifeTheme.dark(),
+        home: GlassBackdrop(
+          child: Scaffold(
+            body: Column(
+              children: [
+                const GlassCard(
+                  tintColor: FitTokens.softViolet,
+                  child: Text('Frosted Card'),
+                ),
+                GlassPill(
+                  label: 'Glass Pill',
+                  icon: Icons.blur_on_rounded,
+                  onTap: () => tapped = true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Frosted Card'), findsOneWidget);
+    await tester.tap(find.text('Glass Pill'));
+    expect(tapped, isTrue);
   });
 }

@@ -6,6 +6,7 @@ import 'core/network/api_client.dart';
 import 'core/services/notification_service.dart';
 import 'core/theme/fitlife_theme.dart';
 import 'core/theme/theme_provider.dart';
+import 'core/widgets/glass_card.dart';
 import 'l10n/app_localizations.dart';
 import 'ui/core/app_router.dart';
 
@@ -35,6 +36,8 @@ class FitLifeApp extends ConsumerWidget {
       themeMode: themeMode,
       theme: FitLifeTheme.light(),
       darkTheme: FitLifeTheme.dark(),
+      builder: (context, child) =>
+          GlassBackdrop(child: child ?? const SizedBox.shrink()),
       locale: locale,
       supportedLocales: const [
         Locale('en'),
