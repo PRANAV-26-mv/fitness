@@ -114,6 +114,24 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<bool> loginWithGoogle() async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final user = await _repo.signInWithGoogle();
+      final profile = await _repo.getProfile();
+      state = state.copyWith(
+        isInitialized: true,
+        isLoading: false,
+        user: user,
+        profile: profile,
+      );
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: _repo.extractError(e));
+      return false;
+    }
+  }
+
   Future<bool> register({
     required String email,
     required String password,

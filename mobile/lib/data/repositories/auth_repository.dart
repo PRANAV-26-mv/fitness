@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../../core/network/api_client.dart';
 import '../../core/storage/secure_storage.dart';
 import '../../domain/models/user_models.dart';
@@ -40,6 +42,52 @@ class AuthRepository {
     final res = await _api.raw.post('/api/auth/login', data: {
       'email': email,
       'password': password,
+    });
+    final data = res.data as Map<String, dynamic>;
+    await _storage.saveTokens(
+      accessToken: data['access_token'] as String,
+      refreshToken: data['refresh_token'] as String,
+    );
+    return UserModel.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<UserModel> signInWithGoogle() async {
+    const definedId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+    String? serverClientId = definedId.isNotEmpty ? definedId : null;
+    if (serverClientId == null) {
+      final cfgRes = await _api.raw.get('/api/auth/oauth/config');
+      final cfg = cfgRes.data as Map<String, dynamic>;
+      serverClientId = cfg['google_client_id'] as String?;
+    }
+    if (serverClientId == null || serverClientId.isEmpty) {
+      throw Exception(
+        'Google Sign-In is not configured on the backend yet. Add GOOGLE_CLIENT_ID to Render Environment.',
+      );
+    }
+
+    final googleSignIn = GoogleSignIn(
+      scopes: const ['email', 'profile'],
+      serverClientId: kIsWeb ? null : serverClientId,
+      clientId: kIsWeb ? serverClientId : null,
+    );
+    await googleSignIn.signOut();
+    final account = await googleSignIn.signIn();
+    if (account == null) {
+      throw Exception('Google sign-in cancelled');
+    }
+    final auth = await account.authentication;
+    final idToken = auth.idToken;
+    if (idToken == null || idToken.isEmpty) {
+      throw Exception(
+        'Google did not return an ID token. Verify your Android & Web OAuth Client IDs in Google Cloud Console.',
+      );
+    }
+
+    final res = await _api.raw.post('/api/auth/oauth/google', data: {
+      'provider': 'google',
+      'id_token': idToken,
+      'email': account.email,
+      'full_name': account.displayName,
     });
     final data = res.data as Map<String, dynamic>;
     await _storage.saveTokens(

@@ -296,14 +296,29 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     return {"status": "password_updated"}
 
 
+@router.get("/oauth/config")
+def get_oauth_config():
+    settings = get_settings()
+    return {
+        "google_enabled": bool(settings.GOOGLE_CLIENT_ID),
+        "google_client_id": settings.GOOGLE_CLIENT_ID or None,
+        "apple_enabled": bool(settings.APPLE_CLIENT_ID),
+    }
+
+
 @router.post("/oauth/{provider}", response_model=TokenResponse)
-def oauth_signin(provider: str, payload: OAuthSignInRequest, db: Session = Depends(get_db)):
+def oauth_signin(
+    provider: str,
+    payload: OAuthSignInRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     settings = get_settings()
     if provider == "google":
         if not settings.GOOGLE_CLIENT_ID:
             raise HTTPException(
                 status_code=status.HTTP_501_NOT_IMPLEMENTED,
-                detail="Google Sign-In is not configured. Set GOOGLE_CLIENT_ID in backend .env.",
+                detail="Google Sign-In is not configured. Set GOOGLE_CLIENT_ID in backend .env or Render Environment.",
             )
         resp = httpx.get(
             "https://oauth2.googleapis.com/tokeninfo",
@@ -331,19 +346,57 @@ def oauth_signin(provider: str, payload: OAuthSignInRequest, db: Session = Depen
     else:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported OAuth provider")
 
+    _assert_service_running_for_email(db, email)
+    now = datetime.now(timezone.utc)
+    expected_role = (
+        "super_admin"
+        if email == settings.PRIMARY_SUPER_ADMIN_EMAIL.lower()
+        else "user"
+    )
+
     user = db.query(User).filter(User.email == email).first()
+    is_new = user is None
     if not user:
         user = User(
             email=email,
             full_name=name,
             auth_provider=provider,
             provider_subject=subject,
+            role=expected_role,
+            last_login_at=now,
+            last_active_at=now,
+            last_active_endpoint=f"POST /api/auth/oauth/{provider}",
         )
         db.add(user)
         db.flush()
         db.add(UserProfile(user_id=user.id))
-        db.commit()
-        db.refresh(user)
+    else:
+        if not user.is_active:
+            record_audit_event(
+                db,
+                "login_failed",
+                user_id=user.id,
+                email_attempted=email,
+                request=request,
+                details={"reason": "account_disabled", "auth_provider": provider},
+            )
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled")
+        user.role = expected_role
+        user.last_login_at = now
+        user.last_active_at = now
+        user.last_active_endpoint = f"POST /api/auth/oauth/{provider}"
+
+    record_audit_event(
+        db,
+        "register" if is_new else "login_success",
+        user_id=user.id,
+        email_attempted=email,
+        request=request,
+        details={"role": user.role, "auth_provider": provider},
+        commit=False,
+    )
+    db.commit()
+    db.refresh(user)
     return _issue_tokens(db, user)
 
 

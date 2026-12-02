@@ -123,11 +123,18 @@ class _LoginRegisterScreenState extends ConsumerState<LoginRegisterScreen> {
     );
   }
 
+  Future<void> _signInWithGoogle() async {
+    final ok = await ref.read(authProvider.notifier).loginWithGoogle();
+    if (!mounted || !ok) return;
+    final user = ref.read(authProvider).user!;
+    context.go(user.onboardingCompleted ? '/home' : '/onboarding');
+  }
+
   void _showOAuthNotice(String provider) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '$provider Sign-In requires configuring OAuth credentials in backend .env (see README). Use email/password right away!',
+          '$provider Sign-In requires configuring OAuth credentials in backend .env (see README). Use email/password or Google Sign-In!',
         ),
       ),
     );
@@ -254,7 +261,7 @@ class _LoginRegisterScreenState extends ConsumerState<LoginRegisterScreen> {
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: () => _showOAuthNotice('Google'),
+                              onPressed: auth.isLoading ? null : _signInWithGoogle,
                               icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
                               label: const Text('Google'),
                             ),

@@ -111,3 +111,38 @@ def test_onboarding_goals_routines_and_user_isolation(client):
     export_resp = client.get("/api/users/export", headers=h1)
     assert export_resp.status_code == 200
     assert export_resp.json()["user"]["email"] == "priya@example.com"
+
+
+def test_oauth_config_and_google_signin_flow(client, monkeypatch):
+    from app.core.config import get_settings
+
+    cfg = client.get("/api/auth/oauth/config")
+    assert cfg.status_code == 200
+    assert "google_enabled" in cfg.json()
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-web-client-id.apps.googleusercontent.com")
+
+    class _FakeGoogleResp:
+        status_code = 200
+
+        def json(self):
+            return {
+                "aud": "test-web-client-id.apps.googleusercontent.com",
+                "email": "googleuser@example.com",
+                "name": "Google User",
+                "sub": "google-sub-123",
+            }
+
+    import httpx
+
+    monkeypatch.setattr(httpx, "get", lambda *args, **kwargs: _FakeGoogleResp())
+
+    res = client.post(
+        "/api/auth/oauth/google",
+        json={"provider": "google", "id_token": "fake-google-id-token-12345"},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["user"]["email"] == "googleuser@example.com"
+    assert res.json()["user"]["auth_provider"] == "google"
+
