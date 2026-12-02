@@ -20,7 +20,6 @@ class MusicSessionCard extends ConsumerWidget {
 
     return GlassCard(
       tintColor: activeAccent,
-      blurSigma: 22,
       accentBorder: activeAccent.withValues(alpha: 0.45),
       padding: EdgeInsets.all(compact ? FitTokens.s12 : FitTokens.s16),
       onTap: () => showMusicSessionSheet(context),
@@ -163,8 +162,9 @@ class _MusicSessionSheet extends ConsumerWidget {
       minChildSize: 0.5,
       maxChildSize: 0.92,
       builder: (context, scrollCtrl) => GlassCard(
+        useBlur: true,
         tintColor: FitTokens.softViolet,
-        blurSigma: 28,
+        blurSigma: 14,
         accentBorder: FitTokens.softViolet.withValues(alpha: 0.35),
         borderRadius: FitTokens.r24,
         padding: const EdgeInsets.all(FitTokens.s20),
@@ -323,7 +323,7 @@ class _AnimatedEqBadgeState extends State<_AnimatedEqBadge>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 650),
+    duration: const Duration(milliseconds: 900),
   );
 
   @override
@@ -350,33 +350,35 @@ class _AnimatedEqBadgeState extends State<_AnimatedEqBadge>
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: widget.size,
-      height: widget.size,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [FitTokens.softViolet, FitTokens.electricLime],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    return RepaintBoundary(
+      child: Container(
+        width: widget.size,
+        height: widget.size,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [FitTokens.softViolet, FitTokens.electricLime],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(FitTokens.r12),
         ),
-        borderRadius: BorderRadius.circular(FitTokens.r12),
-      ),
-      child: AnimatedBuilder(
-        animation: _ctrl,
-        builder: (_, _) {
-          final v = widget.isPlaying ? _ctrl.value : 0.25;
-          return Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              _bar(8 + 10 * v),
-              const SizedBox(width: 3),
-              _bar(16 - 8 * v),
-              const SizedBox(width: 3),
-              _bar(10 + 9 * v),
-            ],
-          );
-        },
+        child: AnimatedBuilder(
+          animation: _ctrl,
+          builder: (_, _) {
+            final v = widget.isPlaying ? _ctrl.value : 0.25;
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                _bar(8 + 10 * v),
+                const SizedBox(width: 3),
+                _bar(16 - 8 * v),
+                const SizedBox(width: 3),
+                _bar(10 + 9 * v),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

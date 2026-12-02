@@ -148,7 +148,8 @@ class _LoginRegisterScreenState extends ConsumerState<LoginRegisterScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 460),
                 child: GlassCard(
-                  blurSigma: 24,
+                  useBlur: true,
+                  blurSigma: 14,
                   accentBorder: FitTokens.softViolet.withValues(alpha: 0.35),
                   padding: const EdgeInsets.all(FitTokens.s24),
                 child: Form(

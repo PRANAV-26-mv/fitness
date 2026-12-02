@@ -104,7 +104,6 @@ class HomeDashboardScreen extends ConsumerWidget {
                 // Fitness Score Hero Card
                 GlassCard(
                   tintColor: FitTokens.electricLime,
-                  blurSigma: 24,
                   accentBorder: FitTokens.electricLime.withValues(alpha: 0.42),
                   onTap: () => _showScoreExplanation(context, scoreMap),
                   child: Row(

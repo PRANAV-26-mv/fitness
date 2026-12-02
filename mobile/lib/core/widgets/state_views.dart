@@ -22,7 +22,7 @@ class _FitSkeletonBoxState extends State<FitSkeletonBox>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1200),
+    duration: const Duration(milliseconds: 1600),
   )..repeat(reverse: true);
 
   @override
@@ -34,19 +34,22 @@ class _FitSkeletonBoxState extends State<FitSkeletonBox>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final alpha = 0.06 + (_controller.value * 0.08);
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            color: (isDark ? Colors.white : Colors.black).withValues(alpha: alpha),
-            borderRadius: BorderRadius.circular(widget.borderRadius),
-          ),
-        );
-      },
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final alpha = 0.06 + (_controller.value * 0.08);
+          return Container(
+            width: widget.width,
+            height: widget.height,
+            decoration: BoxDecoration(
+              color: (isDark ? Colors.white : Colors.black)
+                  .withValues(alpha: alpha),
+              borderRadius: BorderRadius.circular(widget.borderRadius),
+            ),
+          );
+        },
+      ),
     );
   }
 }

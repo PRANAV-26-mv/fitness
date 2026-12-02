@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -129,30 +128,25 @@ class MusicSessionNotifier extends StateNotifier<MusicSessionState> {
             currentTrack: builtInWorkoutTracks[1],
             mappedReason: 'Ready • Auto-maps BPM to each workout phase.',
           ),
-        ) {
-    if (_enableNativeAudio) {
-      _initPlayer();
-    }
-  }
+        );
 
   final bool _enableNativeAudio;
   AudioPlayer? _player;
-  StreamSubscription<Duration>? _posSub;
-  StreamSubscription<Duration>? _durSub;
+  bool _hasStartedOnce = false;
 
-  void _initPlayer() {
+  /// Lazily allocates native AudioPlayer only when playback begins to save idle memory and battery.
+  AudioPlayer? _ensurePlayer() {
+    if (!_enableNativeAudio) return null;
+    if (_player != null) return _player;
     try {
-      _player = AudioPlayer();
-      _player!.setReleaseMode(ReleaseMode.loop);
-      _player!.setVolume(state.volume);
-      _posSub = _player!.onPositionChanged.listen((pos) {
-        if (mounted) state = state.copyWith(position: pos);
-      });
-      _durSub = _player!.onDurationChanged.listen((dur) {
-        if (mounted) state = state.copyWith(duration: dur);
-      });
+      final p = AudioPlayer()..setPlayerMode(PlayerMode.mediaPlayer);
+      p.setReleaseMode(ReleaseMode.loop);
+      p.setVolume(state.volume);
+      _player = p;
+      return p;
     } catch (_) {
       _player = null;
+      return null;
     }
   }
 
@@ -212,14 +206,16 @@ class MusicSessionNotifier extends StateNotifier<MusicSessionState> {
       isPlaying: true,
       clearError: true,
     );
-    if (_player == null) return;
+    final player = _ensurePlayer();
+    if (player == null) return;
     try {
-      await _player!.stop();
+      await player.stop();
       if (track.isCustomStream) {
-        await _player!.play(UrlSource(track.streamUrl!));
+        await player.play(UrlSource(track.streamUrl!));
       } else if (track.assetPath != null) {
-        await _player!.play(AssetSource(track.assetPath!));
+        await player.play(AssetSource(track.assetPath!));
       }
+      _hasStartedOnce = true;
     } catch (e) {
       state = state.copyWith(
         isPlaying: false,
@@ -235,15 +231,25 @@ class MusicSessionNotifier extends StateNotifier<MusicSessionState> {
         await _player?.pause();
       } catch (_) {}
     } else {
-      if (state.position > Duration.zero && _player != null) {
+      final player = _ensurePlayer();
+      if (_hasStartedOnce && player != null) {
         state = state.copyWith(isPlaying: true, clearError: true);
         try {
-          await _player!.resume();
+          await player.resume();
           return;
         } catch (_) {}
       }
       await playTrack(state.currentTrack);
     }
+  }
+
+  Future<void> stopPlayback() async {
+    state = state.copyWith(isPlaying: false);
+    _hasStartedOnce = false;
+    try {
+      await _player?.stop();
+      await _player?.release();
+    } catch (_) {}
   }
 
   Future<void> nextTrack() async {
@@ -294,9 +300,8 @@ class MusicSessionNotifier extends StateNotifier<MusicSessionState> {
 
   @override
   void dispose() {
-    _posSub?.cancel();
-    _durSub?.cancel();
     try {
+      _player?.release();
       _player?.dispose();
     } catch (_) {}
     super.dispose();

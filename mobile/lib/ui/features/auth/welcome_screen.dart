@@ -79,7 +79,8 @@ class WelcomeScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: FitTokens.s24),
                           GlassCard(
-                            blurSigma: 24,
+                            useBlur: true,
+                            blurSigma: 14,
                             accentBorder:
                                 FitTokens.softViolet.withValues(alpha: 0.35),
                             child: const Column(

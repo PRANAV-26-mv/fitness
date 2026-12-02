@@ -46,7 +46,7 @@ class MainShell extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(FitTokens.r24),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

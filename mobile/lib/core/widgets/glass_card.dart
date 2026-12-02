@@ -19,58 +19,60 @@ class GlassBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? const [
-                  Color(0xFF090C14),
-                  Color(0xFF0E1322),
-                  Color(0xFF0B0F19),
-                ]
-              : const [
-                  Color(0xFFF1F5FD),
-                  Color(0xFFE7EEFA),
-                  Color(0xFFF6F8FE),
-                ],
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? const [
+                    Color(0xFF090C14),
+                    Color(0xFF0E1322),
+                    Color(0xFF0B0F19),
+                  ]
+                : const [
+                    Color(0xFFF1F5FD),
+                    Color(0xFFE7EEFA),
+                    Color(0xFFF6F8FE),
+                  ],
+          ),
         ),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(
-            top: -110,
-            left: -80,
-            child: _AuroraOrb(
-              size: 320,
-              color: (isDark ? FitTokens.softViolet : FitTokens.softVioletLight)
-                  .withValues(alpha: isDark ? 0.24 : 0.16),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned(
+              top: -110,
+              left: -80,
+              child: _AuroraOrb(
+                size: 320,
+                color: (isDark ? FitTokens.softViolet : FitTokens.softVioletLight)
+                    .withValues(alpha: isDark ? 0.24 : 0.16),
+              ),
             ),
-          ),
-          Positioned(
-            top: 120,
-            right: -90,
-            child: _AuroraOrb(
-              size: 270,
-              color: (isDark
-                      ? FitTokens.electricLime
-                      : FitTokens.electricLimeAccessible)
-                  .withValues(alpha: isDark ? 0.14 : 0.13),
+            Positioned(
+              top: 120,
+              right: -90,
+              child: _AuroraOrb(
+                size: 270,
+                color: (isDark
+                        ? FitTokens.electricLime
+                        : FitTokens.electricLimeAccessible)
+                    .withValues(alpha: isDark ? 0.14 : 0.13),
+              ),
             ),
-          ),
-          Positioned(
-            bottom: -90,
-            left: -40,
-            child: _AuroraOrb(
-              size: 290,
-              color: FitTokens.hydrationCyan
-                  .withValues(alpha: isDark ? 0.14 : 0.13),
+            Positioned(
+              bottom: -90,
+              left: -40,
+              child: _AuroraOrb(
+                size: 290,
+                color: FitTokens.hydrationCyan
+                    .withValues(alpha: isDark ? 0.14 : 0.13),
+              ),
             ),
-          ),
-          child,
-        ],
+            child,
+          ],
+        ),
       ),
     );
   }
@@ -105,6 +107,9 @@ class _AuroraOrb extends StatelessWidget {
 }
 
 /// Frosted crystal glassmorphism surface with specular sheen, hairline border, and press scale.
+///
+/// Uses lightweight layered frosted gradients by default so scrolling lists do not allocate
+/// dozens of offscreen GPU blur passes; set [useBlur] to true for standalone hero/modal overlays.
 class GlassCard extends StatefulWidget {
   const GlassCard({
     super.key,
@@ -114,7 +119,8 @@ class GlassCard extends StatefulWidget {
     this.borderRadius = FitTokens.r20,
     this.accentBorder,
     this.tintColor,
-    this.blurSigma = 20,
+    this.blurSigma = 12,
+    this.useBlur = false,
     this.onTap,
   });
 
@@ -125,6 +131,7 @@ class GlassCard extends StatefulWidget {
   final Color? accentBorder;
   final Color? tintColor;
   final double blurSigma;
+  final bool useBlur;
   final VoidCallback? onTap;
 
   @override
@@ -141,56 +148,60 @@ class _GlassCardState extends State<GlassCard> {
     final topColor = tint != null
         ? tint.withValues(alpha: isDark ? 0.18 : 0.22)
         : (isDark
-            ? Colors.white.withValues(alpha: 0.11)
-            : Colors.white.withValues(alpha: 0.78));
+            ? const Color(0xFF1A2133).withValues(alpha: widget.useBlur ? 0.62 : 0.80)
+            : Colors.white.withValues(alpha: widget.useBlur ? 0.78 : 0.88));
     final bottomColor = tint != null
-        ? tint.withValues(alpha: isDark ? 0.06 : 0.08)
+        ? tint.withValues(alpha: isDark ? 0.07 : 0.09)
         : (isDark
-            ? Colors.white.withValues(alpha: 0.04)
-            : Colors.white.withValues(alpha: 0.54));
+            ? const Color(0xFF111624).withValues(alpha: widget.useBlur ? 0.48 : 0.72)
+            : Colors.white.withValues(alpha: widget.useBlur ? 0.56 : 0.72));
 
     final borderColor = widget.accentBorder ??
         (isDark
             ? Colors.white.withValues(alpha: 0.17)
             : Colors.white.withValues(alpha: 0.85));
 
-    final content = ClipRRect(
-      borderRadius: BorderRadius.circular(widget.borderRadius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: widget.blurSigma,
-          sigmaY: widget.blurSigma,
+    final decorated = AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      padding: widget.padding,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [topColor, bottomColor],
         ),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          padding: widget.padding,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [topColor, bottomColor],
-            ),
-            borderRadius: BorderRadius.circular(widget.borderRadius),
-            border: Border.all(color: borderColor, width: 1.1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.34 : 0.08),
-                blurRadius: _pressed ? 14 : 26,
-                offset: Offset(0, _pressed ? 4 : 10),
-              ),
-              if (widget.accentBorder != null)
-                BoxShadow(
-                  color: widget.accentBorder!.withValues(alpha: 0.18),
-                  blurRadius: 22,
-                  spreadRadius: -4,
-                ),
-            ],
+        borderRadius: BorderRadius.circular(widget.borderRadius),
+        border: Border.all(color: borderColor, width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.07),
+            blurRadius: _pressed ? 12 : 20,
+            offset: Offset(0, _pressed ? 4 : 8),
           ),
-          child: widget.child,
-        ),
+          if (widget.accentBorder != null)
+            BoxShadow(
+              color: widget.accentBorder!.withValues(alpha: 0.16),
+              blurRadius: 18,
+              spreadRadius: -4,
+            ),
+        ],
       ),
+      child: widget.child,
     );
+
+    final content = widget.useBlur
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(widget.borderRadius),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(
+                sigmaX: widget.blurSigma,
+                sigmaY: widget.blurSigma,
+              ),
+              child: decorated,
+            ),
+          )
+        : decorated;
 
     if (widget.onTap == null) {
       return Container(margin: widget.margin, child: content);
@@ -241,54 +252,48 @@ class _GlassPillState extends State<GlassPill> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = widget.accentColor ?? Theme.of(context).colorScheme.primary;
-    final pill = ClipRRect(
-      borderRadius: BorderRadius.circular(FitTokens.rPill),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: FitTokens.s12,
-            vertical: FitTokens.s8,
-          ),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? [
-                      Colors.white.withValues(alpha: 0.12),
-                      accent.withValues(alpha: 0.08),
-                    ]
-                  : [
-                      Colors.white.withValues(alpha: 0.85),
-                      accent.withValues(alpha: 0.12),
-                    ],
-            ),
-            borderRadius: BorderRadius.circular(FitTokens.rPill),
-            border: Border.all(
-              color: accent.withValues(alpha: isDark ? 0.34 : 0.28),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.icon != null) ...[
-                Icon(widget.icon, size: 17, color: accent),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: isDark
-                      ? FitTokens.textPrimaryDark
-                      : FitTokens.textPrimaryLight,
-                ),
-              ),
-            ],
-          ),
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: FitTokens.s12,
+        vertical: FitTokens.s8,
+      ),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? [
+                  Colors.white.withValues(alpha: 0.13),
+                  accent.withValues(alpha: 0.09),
+                ]
+              : [
+                  Colors.white.withValues(alpha: 0.88),
+                  accent.withValues(alpha: 0.12),
+                ],
         ),
+        borderRadius: BorderRadius.circular(FitTokens.rPill),
+        border: Border.all(
+          color: accent.withValues(alpha: isDark ? 0.34 : 0.28),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.icon != null) ...[
+            Icon(widget.icon, size: 17, color: accent),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            widget.label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: isDark
+                  ? FitTokens.textPrimaryDark
+                  : FitTokens.textPrimaryLight,
+            ),
+          ),
+        ],
       ),
     );
 

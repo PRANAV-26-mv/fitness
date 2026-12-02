@@ -237,12 +237,15 @@ class WorkoutPlayerScreen extends ConsumerStatefulWidget {
       _WorkoutPlayerScreenState();
 }
 
-class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
+class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen>
+    with WidgetsBindingObserver {
   int? _sessionId;
   int _exerciseIdx = 0;
   int _elapsedSec = 0;
   int _restSecLeft = 0;
   bool _paused = false;
+  bool _inBackground = false;
+  DateTime? _backgroundedAt;
   bool _voiceGuidance = true;
   Timer? _timer;
   final _weightCtrl = TextEditingController(text: '0');
@@ -254,15 +257,46 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _startBackendSession();
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncMusicToExercise());
+    _startTicker();
+  }
+
+  void _startTicker() {
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_paused || !mounted) return;
+      if (_paused || _inBackground || !mounted) return;
       setState(() {
         _elapsedSec++;
         if (_restSecLeft > 0) _restSecLeft--;
       });
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (!_inBackground) {
+        _inBackground = true;
+        _backgroundedAt = DateTime.now();
+        _timer?.cancel();
+      }
+    } else if (state == AppLifecycleState.resumed && _inBackground) {
+      _inBackground = false;
+      final bgAt = _backgroundedAt;
+      _backgroundedAt = null;
+      if (bgAt != null && !_paused && mounted) {
+        final delta = DateTime.now().difference(bgAt).inSeconds;
+        if (delta > 0) {
+          setState(() {
+            _elapsedSec += delta;
+            _restSecLeft = (_restSecLeft - delta).clamp(0, _restSecLeft);
+          });
+        }
+      }
+      _startTicker();
+    }
   }
 
   void _syncMusicToExercise({bool autoPlay = true}) {
@@ -291,6 +325,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _weightCtrl.dispose();
     _repsCtrl.dispose();
