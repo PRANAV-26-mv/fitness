@@ -207,7 +207,7 @@ class AuthRepository {
       }
       if (e.type == DioExceptionType.connectionError ||
           e.type == DioExceptionType.connectionTimeout) {
-        return 'Cannot reach FitLife AI backend (${ApiConfig.baseUrl}). Ensure the FastAPI server is running.';
+        return 'Unable to connect to FitLife AI right now. Please check your internet connection and try again.';
       }
     }
     return e.toString();

@@ -93,15 +93,34 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
           if (auth.user?.isSuperAdmin == true) ...[
             GlassCard(
+              tintColor: FitTokens.electricLime,
               accentBorder: FitTokens.electricLime.withValues(alpha: 0.55),
-              onTap: () => context.push('/super-admin'),
-              child: const ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.admin_panel_settings_rounded,
-                    color: FitTokens.electricLime),
-                title: Text('Super Admin Console'),
-                subtitle: Text('View all user logins, accounts & activity'),
-                trailing: Icon(Icons.chevron_right_rounded),
+              child: Column(
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.admin_panel_settings_rounded,
+                        color: FitTokens.electricLime),
+                    title: const Text('Super Admin Console'),
+                    subtitle: const Text(
+                        'Live users, logins, activity, service switch & accounts'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push('/super-admin'),
+                  ),
+                  const Divider(height: 16),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.dns_outlined,
+                        color: FitTokens.hydrationCyan),
+                    title: const Text('Backend Server URL'),
+                    subtitle: Text(ApiConfig.baseUrl),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: () async {
+                      await showServerUrlDialog(context);
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: FitTokens.s16),
@@ -192,16 +211,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         .read(fitLifeRepositoryProvider)
                         .setCalendarConsent('personal', val);
                     setState(() => _calendarConsent = val);
-                  },
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Backend Server URL'),
-                  subtitle: Text(ApiConfig.baseUrl),
-                  trailing: const Icon(Icons.edit_outlined),
-                  onTap: () async {
-                    await showServerUrlDialog(context);
-                    if (mounted) setState(() {});
                   },
                 ),
               ],

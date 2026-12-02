@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/fitlife_tokens.dart';
 import '../../../core/widgets/glass_card.dart';
-import '../../../core/widgets/server_url_dialog.dart';
 import 'auth_provider.dart';
 
 class LoginRegisterScreen extends ConsumerStatefulWidget {
@@ -70,7 +69,7 @@ class _LoginRegisterScreenState extends ConsumerState<LoginRegisterScreen> {
               ),
               if (devCode != null) ...[
                 const SizedBox(height: FitTokens.s12),
-                Text('Dev Reset Code: $devCode',
+                Text('Verification Code: $devCode',
                     style: const TextStyle(color: FitTokens.electricLime)),
                 const SizedBox(height: FitTokens.s8),
                 TextField(
@@ -130,16 +129,6 @@ class _LoginRegisterScreenState extends ConsumerState<LoginRegisterScreen> {
     context.go(user.onboardingCompleted ? '/home' : '/onboarding');
   }
 
-  void _showOAuthNotice(String provider) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$provider Sign-In requires configuring OAuth credentials in backend .env (see README). Use email/password or Google Sign-In!',
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
@@ -151,13 +140,6 @@ class _LoginRegisterScreenState extends ConsumerState<LoginRegisterScreen> {
             icon: const Icon(Icons.arrow_back_rounded),
             onPressed: () => context.go('/welcome'),
           ),
-          actions: [
-            IconButton(
-              tooltip: 'Server URL',
-              icon: const Icon(Icons.dns_outlined),
-              onPressed: () => showServerUrlDialog(context),
-            ),
-          ],
         ),
         body: SafeArea(
           child: Center(
@@ -260,25 +242,11 @@ class _LoginRegisterScreenState extends ConsumerState<LoginRegisterScreen> {
                               )
                             : Text(_isRegister ? 'Create Account' : 'Sign In'),
                       ),
-                      const SizedBox(height: FitTokens.s16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: auth.isLoading ? null : _signInWithGoogle,
-                              icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
-                              label: const Text('Google'),
-                            ),
-                          ),
-                          const SizedBox(width: FitTokens.s12),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => _showOAuthNotice('Apple'),
-                              icon: const Icon(Icons.apple_rounded, size: 20),
-                              label: const Text('Apple'),
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: FitTokens.s12),
+                      OutlinedButton.icon(
+                        onPressed: auth.isLoading ? null : _signInWithGoogle,
+                        icon: const Icon(Icons.g_mobiledata_rounded, size: 26),
+                        label: const Text('Continue with Google'),
                       ),
                       const SizedBox(height: FitTokens.s12),
                       TextButton(

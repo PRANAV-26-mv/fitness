@@ -6,6 +6,7 @@ import 'package:fitlife_ai/core/theme/fitlife_theme.dart';
 import 'package:fitlife_ai/core/theme/fitlife_tokens.dart';
 import 'package:fitlife_ai/core/widgets/glass_card.dart';
 import 'package:fitlife_ai/core/widgets/progress_ring.dart';
+import 'package:fitlife_ai/core/widgets/server_url_dialog.dart';
 import 'package:fitlife_ai/core/widgets/state_views.dart';
 import 'package:fitlife_ai/l10n/app_localizations.dart';
 import 'package:fitlife_ai/main.dart';
@@ -151,7 +152,8 @@ void main() {
     expect(find.text('Full Name'), findsOneWidget);
   });
 
-  testWidgets('Server URL dialog updates ApiConfig.baseUrl dynamically',
+  testWidgets(
+      'LoginRegisterScreen hides Server URL from regular users & Server URL dialog updates ApiConfig.baseUrl',
       (tester) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -163,7 +165,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.dns_outlined));
+    expect(find.byIcon(Icons.dns_outlined), findsNothing);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: FitLifeTheme.dark(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showServerUrlDialog(context),
+              child: const Text('Open Server URL'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Server URL'));
     await tester.pumpAndSettle();
     expect(find.text('Backend Server URL'), findsOneWidget);
 
@@ -220,6 +239,7 @@ void main() {
     expect(find.text('App Service Paused'), findsOneWidget);
     expect(find.text('Updating APK to v2.0. Please wait.'), findsOneWidget);
     expect(find.text('Check Service Status'), findsOneWidget);
+    expect(find.byIcon(Icons.dns_outlined), findsNothing);
   });
 
   testWidgets('MusicSession auto-maps tracks across workout phases',

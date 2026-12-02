@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/fitlife_tokens.dart';
 import '../../../core/widgets/glass_card.dart';
+import '../../../core/widgets/server_url_dialog.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../core/fitlife_providers.dart';
 
@@ -94,16 +96,26 @@ class _SuperAdminDashboardScreenState
     final metrics = _overview?['metrics'] as Map<String, dynamic>?;
     final serviceEnabled = _overview?['service_enabled'] != false;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Super Admin Console'),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadAll,
-          ),
-        ],
+    return GlassBackdrop.ensure(
+      context: context,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Super Admin Console'),
+          actions: [
+            IconButton(
+              tooltip: 'Server URL (${ApiConfig.baseUrl})',
+              icon: const Icon(Icons.dns_outlined),
+              onPressed: () async {
+                await showServerUrlDialog(context);
+                if (mounted) setState(() {});
+              },
+            ),
+            IconButton(
+              tooltip: 'Refresh',
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _loadAll,
+            ),
+          ],
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
@@ -332,6 +344,7 @@ class _SuperAdminDashboardScreenState
                     ),
                   ],
                 ),
+      ),
     );
   }
 }

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/fitlife_tokens.dart';
 import '../../../core/widgets/glass_card.dart';
-import '../../../core/widgets/server_url_dialog.dart';
 import 'auth_provider.dart';
 
 class ServiceStoppedScreen extends ConsumerStatefulWidget {
@@ -48,16 +47,6 @@ class _ServiceStoppedScreenState extends ConsumerState<ServiceStoppedScreen> {
     return GlassBackdrop.ensure(
       context: context,
       child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          actions: [
-            IconButton(
-              tooltip: 'Server URL',
-              icon: const Icon(Icons.dns_outlined),
-              onPressed: () => showServerUrlDialog(context),
-            ),
-          ],
-        ),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(

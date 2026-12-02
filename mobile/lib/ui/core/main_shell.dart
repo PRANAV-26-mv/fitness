@@ -22,7 +22,20 @@ class MainShell extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      body: navigationShell,
+      body: TweenAnimationBuilder<double>(
+        key: ValueKey<int>(navigationShell.currentIndex),
+        tween: Tween<double>(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        builder: (context, value, child) => Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, (1 - value) * 8),
+            child: child,
+          ),
+        ),
+        child: navigationShell,
+      ),
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.fromLTRB(
           FitTokens.s12,
