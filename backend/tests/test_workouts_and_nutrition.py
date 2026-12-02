@@ -145,3 +145,19 @@ def test_indian_food_scanner_meal_plan_and_water(client):
     serialized = str(plan["meals_json"]).lower()
     assert "chicken" not in serialized
     assert "fish" not in serialized
+
+
+def test_workout_music_auto_mapping(client):
+    h = _auth_headers(client, "music_user@example.com")
+    catalog = client.get("/api/music/catalog", headers=h)
+    assert catalog.status_code == 200
+    assert len(catalog.json()["tracks"]) == 4
+
+    warmup_map = client.get("/api/music/auto-map?phase=warmup&intensity=moderate", headers=h).json()
+    assert warmup_map["recommended_track"]["id"] == "warmup_flow"
+
+    cardio_map = client.get("/api/music/auto-map?phase=main&intensity=high", headers=h).json()
+    assert cardio_map["recommended_track"]["id"] == "cardio_sprint"
+
+    cooldown_map = client.get("/api/music/auto-map?phase=cooldown", headers=h).json()
+    assert cooldown_map["recommended_track"]["id"] == "cooldown_drift"

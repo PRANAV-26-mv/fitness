@@ -19,6 +19,7 @@ from app.api.v1.intelligence import (
     evening_review_router,
     reschedule_router,
 )
+from app.api.v1.music import music_router
 from app.api.v1.nutrition import food_router, meals_router, nutrition_router, water_router
 from app.api.v1.reminders_calendar import (
     calendar_router,
@@ -153,6 +154,7 @@ def create_app() -> FastAPI:
         pose_router,
         gamification_router,
         wellness_router,
+        music_router,
         super_admin_router,
         super_admin_web_router,
     ]:

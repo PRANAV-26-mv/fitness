@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/services/music_player_service.dart';
 import '../../../core/theme/fitlife_tokens.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../core/fitlife_providers.dart';
+import 'music_session_sheet.dart';
 
 class WorkoutHubScreen extends ConsumerStatefulWidget {
   const WorkoutHubScreen({super.key});
@@ -38,6 +40,11 @@ class _WorkoutHubScreenState extends ConsumerState<WorkoutHubScreen> {
       appBar: AppBar(
         title: const Text('AI Workout Planner'),
         actions: [
+          IconButton(
+            tooltip: 'Music Session',
+            icon: const Icon(Icons.music_note_rounded),
+            onPressed: () => showMusicSessionSheet(context),
+          ),
           IconButton(
             tooltip: 'AI Pose Coach',
             icon: const Icon(Icons.accessibility_new_rounded),
@@ -126,6 +133,8 @@ class _WorkoutHubScreenState extends ConsumerState<WorkoutHubScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: FitTokens.s16),
+              const MusicSessionCard(compact: true),
               const SizedBox(height: FitTokens.s16),
               Text('Warm-Up • Main • Cool-Down',
                   style: Theme.of(context).textTheme.titleMedium),
@@ -246,6 +255,7 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
   void initState() {
     super.initState();
     _startBackendSession();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncMusicToExercise());
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_paused || !mounted) return;
       setState(() {
@@ -253,6 +263,20 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
         if (_restSecLeft > 0) _restSecLeft--;
       });
     });
+  }
+
+  void _syncMusicToExercise({bool autoPlay = true}) {
+    if (_items.isEmpty) return;
+    final current = _items[_exerciseIdx];
+    final phase = current['phase'] as String? ?? 'main';
+    final intensity = widget.plan['intensity'] as String? ?? 'moderate';
+    final focus = widget.plan['focus_area'] as String? ?? '';
+    ref.read(musicSessionProvider.notifier).autoMapToPhase(
+          phase: phase,
+          intensity: intensity,
+          focusArea: focus,
+          autoPlay: autoPlay,
+        );
   }
 
   Future<void> _startBackendSession() async {
@@ -421,17 +445,25 @@ class _WorkoutPlayerScreenState extends ConsumerState<WorkoutPlayerScreen> {
             ),
           ),
           const SizedBox(height: FitTokens.s16),
+          const MusicSessionCard(compact: true),
+          const SizedBox(height: FitTokens.s16),
           Row(
             children: [
               if (_exerciseIdx > 0)
                 OutlinedButton(
-                  onPressed: () => setState(() => _exerciseIdx--),
+                  onPressed: () {
+                    setState(() => _exerciseIdx--);
+                    _syncMusicToExercise(autoPlay: false);
+                  },
                   child: const Text('Previous'),
                 ),
               const Spacer(),
               if (_exerciseIdx < _items.length - 1)
                 FilledButton(
-                  onPressed: () => setState(() => _exerciseIdx++),
+                  onPressed: () {
+                    setState(() => _exerciseIdx++);
+                    _syncMusicToExercise(autoPlay: false);
+                  },
                   child: const Text('Next Exercise'),
                 )
               else

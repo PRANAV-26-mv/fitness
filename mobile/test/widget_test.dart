@@ -8,12 +8,14 @@ import 'package:fitlife_ai/core/widgets/state_views.dart';
 import 'package:fitlife_ai/l10n/app_localizations.dart';
 import 'package:fitlife_ai/main.dart';
 import 'package:fitlife_ai/core/network/api_client.dart';
+import 'package:fitlife_ai/core/services/music_player_service.dart';
 import 'package:fitlife_ai/core/storage/secure_storage.dart';
 import 'package:fitlife_ai/domain/models/user_models.dart';
 import 'package:fitlife_ai/ui/features/auth/auth_provider.dart';
 import 'package:fitlife_ai/ui/features/auth/login_register_screen.dart';
 import 'package:fitlife_ai/ui/features/auth/service_stopped_screen.dart';
 import 'package:fitlife_ai/ui/features/auth/welcome_screen.dart';
+import 'package:fitlife_ai/ui/features/workout/music_session_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _InMemoryTokenStorage extends SecureTokenStorage {
@@ -216,5 +218,33 @@ void main() {
     expect(find.text('App Service Paused'), findsOneWidget);
     expect(find.text('Updating APK to v2.0. Please wait.'), findsOneWidget);
     expect(find.text('Check Service Status'), findsOneWidget);
+  });
+
+  testWidgets('MusicSession auto-maps tracks across workout phases',
+      (tester) async {
+    final notifier = MusicSessionNotifier(enableNativeAudio: false);
+    await notifier.autoMapToPhase(phase: 'warmup', intensity: 'moderate');
+    expect(notifier.state.currentTrack.id, 'warmup_flow');
+
+    await notifier.autoMapToPhase(phase: 'main', intensity: 'high');
+    expect(notifier.state.currentTrack.id, 'cardio_sprint');
+
+    await notifier.autoMapToPhase(phase: 'cooldown', intensity: 'moderate');
+    expect(notifier.state.currentTrack.id, 'cooldown_drift');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          musicSessionProvider.overrideWith((_) => notifier),
+        ],
+        child: MaterialApp(
+          theme: FitLifeTheme.dark(),
+          home: const Scaffold(body: MusicSessionCard()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Twilight Recovery Drift'), findsOneWidget);
+    expect(find.text('72 BPM'), findsOneWidget);
   });
 }

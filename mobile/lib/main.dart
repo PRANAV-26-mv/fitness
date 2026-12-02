@@ -29,6 +29,9 @@ class FitLifeApp extends ConsumerWidget {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: 'FitLife AI',
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        physics: const BouncingScrollPhysics(),
+      ),
       themeMode: themeMode,
       theme: FitLifeTheme.light(),
       darkTheme: FitLifeTheme.dark(),

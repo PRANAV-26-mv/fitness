@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../features/ai_coach/ai_coach_screen.dart';
@@ -22,6 +22,32 @@ class _RouterRefreshNotifier extends ChangeNotifier {
     ref.listen<String?>(
         serviceBlockedMessageProvider, (_, _) => notifyListeners());
   }
+}
+
+Page<void> _smoothPage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    transitionDuration: const Duration(milliseconds: 260),
+    reverseTransitionDuration: const Duration(milliseconds: 220),
+    child: child,
+    transitionsBuilder: (_, animation, _, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.03),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -65,25 +91,34 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
-      GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
+      GoRoute(
+        path: '/splash',
+        pageBuilder: (_, s) => _smoothPage(s, const SplashScreen()),
+      ),
+      GoRoute(
+        path: '/welcome',
+        pageBuilder: (_, s) => _smoothPage(s, const WelcomeScreen()),
+      ),
       GoRoute(
         path: '/service-stopped',
-        builder: (_, _) => const ServiceStoppedScreen(),
+        pageBuilder: (_, s) => _smoothPage(s, const ServiceStoppedScreen()),
       ),
       GoRoute(
         path: '/auth',
-        builder: (_, state) => LoginRegisterScreen(
-          initialRegister: state.uri.queryParameters['mode'] == 'register',
+        pageBuilder: (_, s) => _smoothPage(
+          s,
+          LoginRegisterScreen(
+            initialRegister: s.uri.queryParameters['mode'] == 'register',
+          ),
         ),
       ),
       GoRoute(
         path: '/onboarding',
-        builder: (_, _) => const OnboardingWizardScreen(),
+        pageBuilder: (_, s) => _smoothPage(s, const OnboardingWizardScreen()),
       ),
       GoRoute(
         path: '/super-admin',
-        builder: (_, _) => const SuperAdminDashboardScreen(),
+        pageBuilder: (_, s) => _smoothPage(s, const SuperAdminDashboardScreen()),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => MainShell(navigationShell: shell),

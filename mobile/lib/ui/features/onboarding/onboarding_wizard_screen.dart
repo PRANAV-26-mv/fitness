@@ -140,7 +140,15 @@ class _OnboardingWizardScreenState
                     padding: const EdgeInsets.all(FitTokens.s20),
                     child: GlassCard(
                       padding: const EdgeInsets.all(FitTokens.s20),
-                      child: _buildStepBody(),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 260),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        child: KeyedSubtree(
+                          key: ValueKey(_step),
+                          child: _buildStepBody(),
+                        ),
+                      ),
                     ),
                   ),
                 ),
