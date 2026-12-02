@@ -296,6 +296,7 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     return {"status": "password_updated"}
 
 
+@router.get("/oauth-config")
 @router.get("/oauth/config")
 def get_oauth_config():
     settings = get_settings()

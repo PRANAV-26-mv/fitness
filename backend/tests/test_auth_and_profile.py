@@ -116,7 +116,7 @@ def test_onboarding_goals_routines_and_user_isolation(client):
 def test_oauth_config_and_google_signin_flow(client, monkeypatch):
     from app.core.config import get_settings
 
-    cfg = client.get("/api/auth/oauth/config")
+    cfg = client.get("/api/auth/oauth-config")
     assert cfg.status_code == 200
     assert "google_enabled" in cfg.json()
 

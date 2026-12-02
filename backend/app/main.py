@@ -115,6 +115,7 @@ def create_app() -> FastAPI:
                 "openai_configured": bool(settings.OPENAI_API_KEY),
                 "gemini_configured": bool(settings.GEMINI_API_KEY),
                 "google_oauth_configured": bool(settings.GOOGLE_CLIENT_ID),
+                "google_client_id": settings.GOOGLE_CLIENT_ID or None,
                 "fcm_configured": bool(
                     settings.GOOGLE_APPLICATION_CREDENTIALS
                     and os.path.exists(settings.GOOGLE_APPLICATION_CREDENTIALS)

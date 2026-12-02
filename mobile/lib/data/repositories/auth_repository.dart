@@ -55,13 +55,20 @@ class AuthRepository {
     const definedId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
     String? serverClientId = definedId.isNotEmpty ? definedId : null;
     if (serverClientId == null) {
-      final cfgRes = await _api.raw.get('/api/auth/oauth/config');
-      final cfg = cfgRes.data as Map<String, dynamic>;
-      serverClientId = cfg['google_client_id'] as String?;
+      try {
+        final cfgRes = await _api.raw.get('/api/auth/oauth-config');
+        final cfg = cfgRes.data as Map<String, dynamic>;
+        serverClientId = cfg['google_client_id'] as String?;
+      } catch (_) {
+        final hRes = await _api.raw.get('/health');
+        final hData = hRes.data as Map<String, dynamic>;
+        final ai = hData['ai_providers'] as Map<String, dynamic>?;
+        serverClientId = ai?['google_client_id'] as String?;
+      }
     }
     if (serverClientId == null || serverClientId.isEmpty) {
       throw Exception(
-        'Google Sign-In is not configured on the backend yet. Add GOOGLE_CLIENT_ID to Render Environment.',
+        'Google Sign-In is not active on Render yet. In Render -> fitlife-ai-api -> Environment, add GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET and click Manual Deploy -> Deploy latest commit.',
       );
     }
 
