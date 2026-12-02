@@ -91,6 +91,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           const SizedBox(height: FitTokens.s16),
 
+          if (auth.user?.isSuperAdmin == true) ...[
+            GlassCard(
+              accentBorder: FitTokens.electricLime.withValues(alpha: 0.55),
+              onTap: () => context.push('/super-admin'),
+              child: const ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.admin_panel_settings_rounded,
+                    color: FitTokens.electricLime),
+                title: Text('Super Admin Console'),
+                subtitle: Text('View all user logins, accounts & activity'),
+                trailing: Icon(Icons.chevron_right_rounded),
+              ),
+            ),
+            const SizedBox(height: FitTokens.s16),
+          ],
+
           // Gamification Showcase
           gamAsync.when(
             loading: () => const SizedBox.shrink(),

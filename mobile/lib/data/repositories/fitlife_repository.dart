@@ -363,4 +363,36 @@ class FitLifeRepository {
     await _api.raw
         .post('/api/wellness/journal', data: {'title': title, 'content': content});
   }
+
+  // --- Super Admin ---
+  Future<Map<String, dynamic>> getSuperAdminOverview() async {
+    final res = await _api.raw.get('/api/super-admin/overview');
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> getSuperAdminLogins() async {
+    final res = await _api.raw.get('/api/super-admin/logins');
+    return List<Map<String, dynamic>>.from(
+        (res.data as List).map((e) => Map<String, dynamic>.from(e as Map)));
+  }
+
+  Future<List<Map<String, dynamic>>> getSuperAdminActivities() async {
+    final res = await _api.raw.get('/api/super-admin/activities');
+    return List<Map<String, dynamic>>.from(
+        (res.data as List).map((e) => Map<String, dynamic>.from(e as Map)));
+  }
+
+  Future<List<Map<String, dynamic>>> getSuperAdminUsers({String q = ''}) async {
+    final res = await _api.raw
+        .get('/api/super-admin/users', queryParameters: {'q': q});
+    return List<Map<String, dynamic>>.from(
+        (res.data as List).map((e) => Map<String, dynamic>.from(e as Map)));
+  }
+
+  Future<void> setSuperAdminUserActive(int userId, bool isActive) async {
+    await _api.raw.patch(
+      '/api/super-admin/users/$userId/status',
+      data: {'is_active': isActive},
+    );
+  }
 }

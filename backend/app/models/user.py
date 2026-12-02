@@ -15,6 +15,8 @@ class User(TimestampMixin, Base):
     hashed_password: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     auth_provider: Mapped[str] = mapped_column(String(32), default="email", nullable=False)
     provider_subject: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    role: Mapped[str] = mapped_column(String(32), default="user", index=True, nullable=False)
+    last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     onboarding_completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     preferred_language: Mapped[str] = mapped_column(String(10), default="en", nullable=False)
@@ -51,6 +53,20 @@ class PasswordResetToken(TimestampMixin, Base):
     code_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class UserAuditLog(TimestampMixin, Base):
+    __tablename__ = "user_audit_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    email_attempted: Mapped[Optional[str]] = mapped_column(String(255), index=True, nullable=True)
+    event_type: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    ip_address: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    user_agent: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 
 
 class UserProfile(TimestampMixin, Base):

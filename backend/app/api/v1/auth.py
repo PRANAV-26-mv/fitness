@@ -3,7 +3,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 import httpx
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -11,6 +11,7 @@ from app.core.deps import get_current_user
 from app.core.security import create_token, decode_token, hash_password, verify_password
 from app.db.session import get_db
 from app.models.user import PasswordResetToken, RefreshToken, User, UserProfile
+from app.services.audit_service import record_audit_event
 from app.schemas.auth import (
     ForgotPasswordRequest,
     LoginRequest,
@@ -50,16 +51,25 @@ def _issue_tokens(db: Session, user: User) -> TokenResponse:
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, db: Session = Depends(get_db)):
-    existing = db.query(User).filter(User.email == payload.email.lower()).first()
+def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    email = payload.email.lower()
+    existing = db.query(User).filter(User.email == email).first()
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered")
 
+    settings = get_settings()
+    admin_emails = {e.lower() for e in settings.SUPER_ADMIN_EMAILS}
+    if settings.SUPER_ADMIN_EMAIL:
+        admin_emails.add(settings.SUPER_ADMIN_EMAIL.lower())
+    assigned_role = "super_admin" if email in admin_emails else "user"
+
     user = User(
-        email=payload.email.lower(),
+        email=email,
         full_name=payload.full_name.strip(),
         hashed_password=hash_password(payload.password),
         auth_provider="email",
+        role=assigned_role,
+        last_login_at=datetime.now(timezone.utc),
         preferred_language=payload.preferred_language,
     )
     db.add(user)
@@ -88,18 +98,55 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
             },
         )
     )
+    record_audit_event(
+        db,
+        "register",
+        user_id=user.id,
+        email_attempted=email,
+        request=request,
+        details={"auth_provider": "email", "role": assigned_role},
+        commit=False,
+    )
     db.commit()
     db.refresh(user)
     return _issue_tokens(db, user)
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == payload.email.lower()).first()
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    email = payload.email.lower()
+    user = db.query(User).filter(User.email == email).first()
     if not user or not user.hashed_password or not verify_password(payload.password, user.hashed_password):
+        record_audit_event(
+            db,
+            "login_failed",
+            user_id=user.id if user else None,
+            email_attempted=email,
+            request=request,
+            details={"reason": "invalid_credentials"},
+        )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
     if not user.is_active:
+        record_audit_event(
+            db,
+            "login_failed",
+            user_id=user.id,
+            email_attempted=email,
+            request=request,
+            details={"reason": "account_disabled"},
+        )
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled")
+
+    user.last_login_at = datetime.now(timezone.utc)
+    record_audit_event(
+        db,
+        "login_success",
+        user_id=user.id,
+        email_attempted=email,
+        request=request,
+        details={"role": user.role, "auth_provider": user.auth_provider},
+        commit=False,
+    )
     return _issue_tokens(db, user)
 
 
@@ -135,6 +182,7 @@ def refresh_tokens(payload: RefreshRequest, db: Session = Depends(get_db)):
 
 @router.post("/logout")
 def logout(
+    request: Request,
     payload: RefreshRequest | None = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -146,6 +194,14 @@ def logout(
         ).update({"revoked": True})
     else:
         db.query(RefreshToken).filter(RefreshToken.user_id == current_user.id).update({"revoked": True})
+    record_audit_event(
+        db,
+        "logout",
+        user_id=current_user.id,
+        email_attempted=current_user.email,
+        request=request,
+        commit=False,
+    )
     db.commit()
     return {"status": "logged_out"}
 

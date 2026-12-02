@@ -25,6 +25,7 @@ from app.api.v1.reminders_calendar import (
     notifications_router,
     reminders_router,
 )
+from app.api.v1.super_admin import super_admin_router, super_admin_web_router
 from app.api.v1.users import (
     goals_router,
     profile_router,
@@ -48,6 +49,18 @@ logger = configure_logging(settings.DEBUG)
 async def lifespan(_app: FastAPI):
     settings.upload_path.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(bind=engine)
+    # Ensure new columns exist when upgrading an existing dev database
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(engine)
+    if inspector.has_table("users"):
+        cols = {c["name"] for c in inspector.get_columns("users")}
+        with engine.begin() as conn:
+            if "role" not in cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN role VARCHAR(32) NOT NULL DEFAULT 'user'"))
+            if "last_login_at" not in cols:
+                ts_type = "DATETIME" if settings.is_sqlite else "TIMESTAMPTZ"
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN last_login_at {ts_type}"))
     db = SessionLocal()
     try:
         seed_database(db)
@@ -124,6 +137,8 @@ def create_app() -> FastAPI:
         pose_router,
         gamification_router,
         wellness_router,
+        super_admin_router,
+        super_admin_web_router,
     ]:
         app.include_router(router)
 

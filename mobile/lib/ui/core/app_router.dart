@@ -11,6 +11,7 @@ import '../features/home/home_dashboard_screen.dart';
 import '../features/nutrition/nutrition_hub_screen.dart';
 import '../features/onboarding/onboarding_wizard_screen.dart';
 import '../features/profile/profile_screen.dart';
+import '../features/super_admin/super_admin_dashboard_screen.dart';
 import '../features/workout/workout_hub_screen.dart';
 import 'main_shell.dart';
 
@@ -42,6 +43,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           loc != '/onboarding') {
         return '/onboarding';
       }
+      if (loc == '/super-admin' &&
+          !(auth.isAuthenticated && auth.user!.isSuperAdmin)) {
+        return '/home';
+      }
       return null;
     },
     routes: [
@@ -56,6 +61,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/onboarding',
         builder: (_, _) => const OnboardingWizardScreen(),
+      ),
+      GoRoute(
+        path: '/super-admin',
+        builder: (_, _) => const SuperAdminDashboardScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => MainShell(navigationShell: shell),

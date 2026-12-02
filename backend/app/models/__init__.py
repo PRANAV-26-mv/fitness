@@ -2,6 +2,7 @@ from app.models.user import (
     PasswordResetToken,
     RefreshToken,
     User,
+    UserAuditLog,
     UserGoal,
     UserProfile,
     UserRoutine,
@@ -55,6 +56,7 @@ from app.models.engagement import (
 
 __all__ = [
     "User",
+    "UserAuditLog",
     "RefreshToken",
     "PasswordResetToken",
     "UserProfile",

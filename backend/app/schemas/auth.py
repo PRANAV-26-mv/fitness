@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, EmailStr, Field
 
@@ -40,6 +41,8 @@ class UserOut(BaseModel):
     email: EmailStr
     full_name: str
     auth_provider: str
+    role: str = "user"
+    last_login_at: Optional[datetime] = None
     onboarding_completed: bool
     preferred_language: str
     theme_mode: str

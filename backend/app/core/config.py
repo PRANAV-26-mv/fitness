@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "./uploads"
     MAX_UPLOAD_MB: int = 10
 
+    # Super Admin Bootstrap (set in backend/.env or cloud environment)
+    SUPER_ADMIN_EMAIL: str = ""
+    SUPER_ADMIN_PASSWORD: str = ""
+    SUPER_ADMIN_NAME: str = "FitLife Super Admin"
+    SUPER_ADMIN_EMAILS: List[str] = []
+
     @property
     def effective_database_url(self) -> str:
         url = self.DATABASE_URL

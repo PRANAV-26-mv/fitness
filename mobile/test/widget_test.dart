@@ -9,6 +9,7 @@ import 'package:fitlife_ai/l10n/app_localizations.dart';
 import 'package:fitlife_ai/main.dart';
 import 'package:fitlife_ai/core/network/api_client.dart';
 import 'package:fitlife_ai/core/storage/secure_storage.dart';
+import 'package:fitlife_ai/domain/models/user_models.dart';
 import 'package:fitlife_ai/ui/features/auth/auth_provider.dart';
 import 'package:fitlife_ai/ui/features/auth/login_register_screen.dart';
 import 'package:fitlife_ai/ui/features/auth/welcome_screen.dart';
@@ -170,5 +171,22 @@ void main() {
 
     expect(ApiConfig.baseUrl, 'https://fitlife-api.example.com');
     await ApiConfig.resetBaseUrl();
+  });
+
+  test('UserModel.isSuperAdmin returns true only for super_admin role', () {
+    final normal = UserModel.fromJson({
+      'id': 1,
+      'email': 'u@example.com',
+      'full_name': 'User',
+      'role': 'user',
+    });
+    final admin = UserModel.fromJson({
+      'id': 2,
+      'email': 'sa@example.com',
+      'full_name': 'Admin',
+      'role': 'super_admin',
+    });
+    expect(normal.isSuperAdmin, isFalse);
+    expect(admin.isSuperAdmin, isTrue);
   });
 }

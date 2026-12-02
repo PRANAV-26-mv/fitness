@@ -1,0 +1,357 @@
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.core.deps import get_current_super_admin
+from app.db.session import get_db
+from app.models.engagement import AIConversation
+from app.models.health import ActivityLog, BodyMeasurement, SleepLog
+from app.models.intelligence import DailyCheckin, DailyReview, DailySchedule
+from app.models.nutrition import MealLog, WaterLog
+from app.models.user import User, UserAuditLog, UserProfile
+from app.models.workout import WorkoutPlan, WorkoutSession
+from app.services.audit_service import record_audit_event
+
+super_admin_router = APIRouter(prefix="/api/super-admin", tags=["super-admin"])
+super_admin_web_router = APIRouter(tags=["super-admin-portal"])
+
+STATIC_HTML = Path(__file__).resolve().parents[2] / "static" / "super_admin.html"
+
+LOGIN_EVENT_TYPES = ("login_success", "login_failed", "register", "logout", "password_reset")
+
+
+class UserAdminUpdate(BaseModel):
+    is_active: Optional[bool] = None
+    role: Optional[str] = Field(default=None, pattern="^(user|super_admin)$")
+
+
+@super_admin_web_router.get("/super-admin", include_in_schema=False)
+def serve_super_admin_portal():
+    if not STATIC_HTML.exists():
+        raise HTTPException(status_code=404, detail="Super Admin portal not found")
+    return FileResponse(STATIC_HTML)
+
+
+@super_admin_router.get("/overview")
+def get_super_admin_overview(
+    _admin: User = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    today = date.today()
+    total_users = db.query(User).count()
+    active_users = db.query(User).filter(User.is_active.is_(True)).count()
+    super_admins = db.query(User).filter(User.role == "super_admin").count()
+
+    all_audits = db.query(UserAuditLog).all()
+    logins_today = sum(
+        1 for a in all_audits if a.event_type == "login_success" and a.created_at.date() == today
+    )
+    failed_logins_today = sum(
+        1 for a in all_audits if a.event_type == "login_failed" and a.created_at.date() == today
+    )
+
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "metrics": {
+            "total_users": total_users,
+            "active_users": active_users,
+            "super_admins": super_admins,
+            "logins_today": logins_today,
+            "failed_logins_today": failed_logins_today,
+            "total_workout_sessions": db.query(WorkoutSession).count(),
+            "total_meal_logs": db.query(MealLog).count(),
+            "total_daily_schedules": db.query(DailySchedule).count(),
+            "total_ai_messages": db.query(AIConversation).count(),
+            "total_audit_events": len(all_audits),
+        },
+    }
+
+
+@super_admin_router.get("/users")
+def list_all_users(
+    q: str = Query(default=""),
+    role: Optional[str] = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+    _admin: User = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    query = db.query(User)
+    if q.strip():
+        like = f"%{q.strip()}%"
+        query = query.filter((User.email.ilike(like)) | (User.full_name.ilike(like)))
+    if role:
+        query = query.filter(User.role == role)
+    users = query.order_by(User.id.desc()).limit(limit).all()
+
+    workout_counts = dict(
+        db.query(WorkoutSession.user_id, func.count(WorkoutSession.id)).group_by(WorkoutSession.user_id).all()
+    )
+    meal_counts = dict(
+        db.query(MealLog.user_id, func.count(MealLog.id)).group_by(MealLog.user_id).all()
+    )
+    ai_counts = dict(
+        db.query(AIConversation.user_id, func.count(AIConversation.id)).group_by(AIConversation.user_id).all()
+    )
+
+    return [
+        {
+            "id": u.id,
+            "email": u.email,
+            "full_name": u.full_name,
+            "role": u.role,
+            "auth_provider": u.auth_provider,
+            "is_active": u.is_active,
+            "onboarding_completed": u.onboarding_completed,
+            "preferred_language": u.preferred_language,
+            "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
+            "created_at": u.created_at.isoformat(),
+            "counts": {
+                "workouts": workout_counts.get(u.id, 0),
+                "meals": meal_counts.get(u.id, 0),
+                "ai_messages": ai_counts.get(u.id, 0),
+            },
+        }
+        for u in users
+    ]
+
+
+@super_admin_router.get("/users/{user_id}")
+def inspect_user_activity(
+    user_id: int,
+    _admin: User = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    profile = db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
+    recent_logins = (
+        db.query(UserAuditLog)
+        .filter(UserAuditLog.user_id == user_id)
+        .order_by(UserAuditLog.id.desc())
+        .limit(25)
+        .all()
+    )
+    recent_workouts = (
+        db.query(WorkoutSession)
+        .filter(WorkoutSession.user_id == user_id)
+        .order_by(WorkoutSession.started_at.desc())
+        .limit(10)
+        .all()
+    )
+    recent_meals = (
+        db.query(MealLog)
+        .filter(MealLog.user_id == user_id)
+        .order_by(MealLog.logged_at.desc())
+        .limit(10)
+        .all()
+    )
+
+    return {
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "full_name": user.full_name,
+            "role": user.role,
+            "is_active": user.is_active,
+            "onboarding_completed": user.onboarding_completed,
+            "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
+            "created_at": user.created_at.isoformat(),
+        },
+        "profile": {
+            "fitness_level": profile.fitness_level if profile else None,
+            "dietary_preference": profile.dietary_preference if profile else None,
+            "fitness_points": profile.fitness_points if profile else 0,
+            "current_streak": profile.current_streak if profile else 0,
+        },
+        "summary_counts": {
+            "workout_plans": db.query(WorkoutPlan).filter(WorkoutPlan.user_id == user_id).count(),
+            "workout_sessions": db.query(WorkoutSession).filter(WorkoutSession.user_id == user_id).count(),
+            "meal_logs": db.query(MealLog).filter(MealLog.user_id == user_id).count(),
+            "water_logs": db.query(WaterLog).filter(WaterLog.user_id == user_id).count(),
+            "sleep_logs": db.query(SleepLog).filter(SleepLog.user_id == user_id).count(),
+            "activity_logs": db.query(ActivityLog).filter(ActivityLog.user_id == user_id).count(),
+            "body_measurements": db.query(BodyMeasurement).filter(BodyMeasurement.user_id == user_id).count(),
+            "checkins": db.query(DailyCheckin).filter(DailyCheckin.user_id == user_id).count(),
+            "reviews": db.query(DailyReview).filter(DailyReview.user_id == user_id).count(),
+        },
+        "recent_audit_logs": [
+            {
+                "id": l.id,
+                "event_type": l.event_type,
+                "ip_address": l.ip_address,
+                "user_agent": l.user_agent,
+                "details": l.details,
+                "created_at": l.created_at.isoformat(),
+            }
+            for l in recent_logins
+        ],
+        "recent_workouts": [
+            {
+                "id": w.id,
+                "title": w.title,
+                "status": w.status,
+                "duration_sec": w.duration_sec,
+                "started_at": w.started_at.isoformat(),
+            }
+            for w in recent_workouts
+        ],
+        "recent_meals": [
+            {
+                "id": m.id,
+                "meal_type": m.meal_type,
+                "food_name": m.food_name,
+                "calories": m.calories,
+                "logged_at": m.logged_at.isoformat(),
+            }
+            for m in recent_meals
+        ],
+    }
+
+
+@super_admin_router.patch("/users/{user_id}/status")
+def update_user_admin_status(
+    user_id: int,
+    payload: UserAdminUpdate,
+    request: Request,
+    admin: User = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if user.id == admin.id and payload.is_active is False:
+        raise HTTPException(status_code=400, detail="Super Admin cannot suspend their own account")
+    if user.id == admin.id and payload.role == "user":
+        raise HTTPException(status_code=400, detail="Super Admin cannot demote their own account")
+
+    changes = {}
+    if payload.is_active is not None:
+        user.is_active = payload.is_active
+        changes["is_active"] = payload.is_active
+    if payload.role is not None:
+        user.role = payload.role
+        changes["role"] = payload.role
+
+    record_audit_event(
+        db,
+        "admin_user_updated",
+        user_id=admin.id,
+        email_attempted=admin.email,
+        request=request,
+        details={"target_user_id": user.id, "target_email": user.email, "changes": changes},
+        commit=False,
+    )
+    db.commit()
+    db.refresh(user)
+    return {"id": user.id, "email": user.email, "is_active": user.is_active, "role": user.role}
+
+
+@super_admin_router.get("/logins")
+def list_login_audit_events(
+    event_type: Optional[str] = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+    _admin: User = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    q = db.query(UserAuditLog).filter(UserAuditLog.event_type.in_(LOGIN_EVENT_TYPES))
+    if event_type:
+        q = q.filter(UserAuditLog.event_type == event_type)
+    rows = q.order_by(UserAuditLog.id.desc()).limit(limit).all()
+    user_names = dict(db.query(User.id, User.full_name).all())
+    return [
+        {
+            "id": r.id,
+            "user_id": r.user_id,
+            "user_name": user_names.get(r.user_id, "Unknown") if r.user_id else "Unauthenticated",
+            "email": r.email_attempted,
+            "event_type": r.event_type,
+            "ip_address": r.ip_address,
+            "user_agent": r.user_agent,
+            "details": r.details,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in rows
+    ]
+
+
+@super_admin_router.get("/activities")
+def list_platform_activities(
+    limit: int = Query(default=100, ge=1, le=300),
+    _admin: User = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    users_by_id = {u.id: u for u in db.query(User).all()}
+    feed = []
+
+    for audit in db.query(UserAuditLog).order_by(UserAuditLog.id.desc()).limit(limit).all():
+        u = users_by_id.get(audit.user_id) if audit.user_id else None
+        feed.append(
+            {
+                "timestamp": audit.created_at.isoformat(),
+                "category": "auth" if audit.event_type in LOGIN_EVENT_TYPES else "activity",
+                "event_type": audit.event_type,
+                "user_id": audit.user_id,
+                "user_email": audit.email_attempted or (u.email if u else None),
+                "user_name": u.full_name if u else "Unknown",
+                "summary": f"{audit.event_type.replace('_', ' ').title()}",
+                "ip_address": audit.ip_address,
+                "details": audit.details,
+            }
+        )
+
+    for ws in db.query(WorkoutSession).order_by(WorkoutSession.started_at.desc()).limit(40).all():
+        u = users_by_id.get(ws.user_id)
+        feed.append(
+            {
+                "timestamp": ws.started_at.isoformat(),
+                "category": "workout",
+                "event_type": f"workout_{ws.status}",
+                "user_id": ws.user_id,
+                "user_email": u.email if u else None,
+                "user_name": u.full_name if u else "Unknown",
+                "summary": f"{ws.title} ({ws.status}, {ws.duration_sec // 60} min)",
+                "ip_address": None,
+                "details": {"calories_burned_est": ws.calories_burned_est},
+            }
+        )
+
+    for ml in db.query(MealLog).order_by(MealLog.logged_at.desc()).limit(40).all():
+        u = users_by_id.get(ml.user_id)
+        feed.append(
+            {
+                "timestamp": ml.logged_at.isoformat(),
+                "category": "nutrition",
+                "event_type": "meal_logged",
+                "user_id": ml.user_id,
+                "user_email": u.email if u else None,
+                "user_name": u.full_name if u else "Unknown",
+                "summary": f"{ml.meal_type.title()}: {ml.food_name} ({ml.calories} kcal)",
+                "ip_address": None,
+                "details": {"source": ml.source},
+            }
+        )
+
+    for msg in db.query(AIConversation).filter(AIConversation.role == "user").order_by(AIConversation.id.desc()).limit(30).all():
+        u = users_by_id.get(msg.user_id)
+        feed.append(
+            {
+                "timestamp": msg.created_at.isoformat(),
+                "category": "ai_coach",
+                "event_type": "ai_chat",
+                "user_id": msg.user_id,
+                "user_email": u.email if u else None,
+                "user_name": u.full_name if u else "Unknown",
+                "summary": f"Asked AI Coach ({msg.language}): {msg.message[:80]}",
+                "ip_address": None,
+                "details": {"provider": msg.provider},
+            }
+        )
+
+    feed.sort(key=lambda item: item["timestamp"], reverse=True)
+    return feed[:limit]

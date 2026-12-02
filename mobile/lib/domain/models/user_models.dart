@@ -4,6 +4,7 @@ class UserModel {
     required this.email,
     required this.fullName,
     required this.authProvider,
+    this.role = 'user',
     required this.onboardingCompleted,
     required this.preferredLanguage,
     required this.themeMode,
@@ -15,11 +16,14 @@ class UserModel {
   final String email;
   final String fullName;
   final String authProvider;
+  final String role;
   final bool onboardingCompleted;
   final String preferredLanguage;
   final String themeMode;
   final String? emergencyContactName;
   final String? emergencyContactPhone;
+
+  bool get isSuperAdmin => role == 'super_admin';
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
@@ -27,6 +31,7 @@ class UserModel {
       email: json['email'] as String,
       fullName: json['full_name'] as String,
       authProvider: json['auth_provider'] as String? ?? 'email',
+      role: json['role'] as String? ?? 'user',
       onboardingCompleted: json['onboarding_completed'] as bool? ?? false,
       preferredLanguage: json['preferred_language'] as String? ?? 'en',
       themeMode: json['theme_mode'] as String? ?? 'dark',

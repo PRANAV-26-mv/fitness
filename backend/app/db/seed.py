@@ -1,7 +1,10 @@
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
+from app.core.security import hash_password
 from app.models.engagement import Achievement, Challenge
 from app.models.nutrition import FoodItem
+from app.models.user import User, UserProfile
 from app.models.workout import Exercise, ExerciseMedia
 
 SEED_EXERCISES = [
@@ -289,5 +292,24 @@ def seed_database(db: Session) -> None:
     if db.query(Challenge).count() == 0:
         for ch in SEED_CHALLENGES:
             db.add(Challenge(**ch))
+
+    settings = get_settings()
+    if settings.SUPER_ADMIN_EMAIL and settings.SUPER_ADMIN_PASSWORD:
+        email = settings.SUPER_ADMIN_EMAIL.strip().lower()
+        existing_admin = db.query(User).filter(User.email == email).first()
+        if not existing_admin:
+            admin_user = User(
+                email=email,
+                full_name=settings.SUPER_ADMIN_NAME,
+                hashed_password=hash_password(settings.SUPER_ADMIN_PASSWORD),
+                auth_provider="email",
+                role="super_admin",
+                onboarding_completed=True,
+            )
+            db.add(admin_user)
+            db.flush()
+            db.add(UserProfile(user_id=admin_user.id))
+        elif existing_admin.role != "super_admin":
+            existing_admin.role = "super_admin"
 
     db.commit()

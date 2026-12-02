@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitLife AI — Super Admin Console</title>
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --surface: #171a21;
+      --surface-2: #1f232d;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f6f7fb;
+      --muted: #9aa3b5;
+      --accent: #c8ff2e;
+      --violet: #8b6dff;
+      --success: #34d399;
+      --danger: #fb7185;
+      --amber: #fbbf24;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, rgba(139, 109, 255, 0.12), transparent 40%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .container { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; }
+    .card {
+      background: rgba(23, 26, 33, 0.86);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      backdrop-filter: blur(14px);
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .badge-logo {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--violet));
+      color: var(--bg); font-weight: 900; display: grid; place-items: center;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--surface-2);
+    }
+    .pill.ok { color: var(--success); border-color: rgba(52, 211, 153, 0.4); }
+    .pill.danger { color: var(--danger); border-color: rgba(251, 113, 133, 0.4); }
+    .pill.admin { color: var(--accent); border-color: rgba(200, 255, 46, 0.4); }
+
+    .login-wrap { max-width: 440px; margin: 64px auto; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input {
+      width: 100%; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      margin-bottom: 14px; font-size: 14px;
+    }
+    button {
+      cursor: pointer; border: none; border-radius: 12px; padding: 11px 16px;
+      font-weight: 700; font-size: 14px; transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--accent); color: var(--bg); }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi-value { font-size: 28px; font-weight: 800; margin: 6px 0 2px; }
+    .kpi-label { font-size: 12.5px; color: var(--muted); }
+
+    .tablist {
+      display: flex; overflow-x: auto; gap: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    [role="tab"] {
+      position: relative; background: transparent; color: var(--muted);
+      border-radius: 0; padding: 12px 14px; flex: none;
+    }
+    [role="tab"][aria-selected="true"] {
+      color: var(--accent);
+    }
+    [role="tab"][aria-selected="true"]::after {
+      content: ""; position: absolute; inset: auto 0 0;
+      border-block-end: 3px solid var(--accent);
+    }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: center; }
+    .toolbar input { margin-bottom: 0; max-width: 320px; }
+
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(560px, 70vh);
+      container-type: inline-size;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+    thead { position: sticky; inset-block-start: 0; z-index: 2; background: var(--surface-2); }
+    th, td {
+      text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    tbody th { position: sticky; inset-inline-start: 0; background: var(--surface); font-weight: 600; }
+
+    @container (width < 640px) {
+      table, thead, tbody, tr, th, td { display: block; white-space: normal; }
+      thead { display: none; }
+      tr { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 8px; }
+      tbody th { position: static; background: transparent; font-size: 14px; margin-bottom: 4px; }
+      td { border-bottom: none; padding: 4px 8px; }
+      td::before { content: attr(data-label) ": "; color: var(--muted); font-weight: 600; }
+    }
+
+    .error-msg { color: var(--danger); font-size: 13px; margin-top: 8px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="login-view" class="card login-wrap">
+      <div class="brand" style="margin-bottom: 16px;">
+        <div class="badge-logo">⚡</div>
+        <div>
+          <h1 style="margin:0; font-size:20px;">FitLife AI Super Admin</h1>
+          <div style="color:var(--muted); font-size:13px;">Restricted Platform Control &amp; Audit Console</div>
+        </div>
+      </div>
+      <form id="login-form">
+        <label for="email">Super Admin Email</label>
+        <input id="email" type="email" required autocomplete="username" placeholder="admin@fitlife.ai" />
+        <label for="password">Password</label>
+        <input id="password" type="password" required autocomplete="current-password" />
+        <button class="btn-primary" style="width:100%;" type="submit">Sign In to Super Admin</button>
+        <div id="login-error" class="error-msg" role="alert"></div>
+      </form>
+    </div>
+
+    <div id="dashboard-view" class="hidden">
+      <div class="topbar">
+        <div class="brand">
+          <div class="badge-logo">⚡</div>
+          <div>
+            <h1 style="margin:0; font-size:22px;">FitLife AI — Super Admin Console</h1>
+            <div id="admin-identity" style="color:var(--muted); font-size:13px;"></div>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button id="refresh-btn" class="btn-outline" type="button">Refresh Data</button>
+          <button id="logout-btn" class="btn-outline" type="button">Sign Out</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="card">
+        <div class="tablist" role="tablist" aria-label="Super Admin Sections">
+          <button type="button" role="tab" id="tab-logins" aria-selected="true">User Logins &amp; Security</button>
+          <button type="button" role="tab" id="tab-activities" aria-selected="false">All User Activities</button>
+          <button type="button" role="tab" id="tab-users" aria-selected="false">User Accounts</button>
+        </div>
+
+        <section id="panel-logins" role="tabpanel" aria-labelledby="tab-logins" tabindex="0">
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="User login audit events">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time (UTC)</th>
+                  <th>Event</th>
+                  <th>User</th>
+                  <th>Email</th>
+                  <th>IP Address</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="logins-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="panel-activities" role="tabpanel" aria-labelledby="tab-activities" hidden>
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Cross-user platform activities">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time (UTC)</th>
+                  <th>Module</th>
+                  <th>User</th>
+                  <th>Email</th>
+                  <th>Activity Summary</th>
+                </tr>
+              </thead>
+              <tbody id="activities-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="panel-users" role="tabpanel" aria-labelledby="tab-users" hidden>
+          <div class="toolbar">
+            <input id="user-search" type="search" placeholder="Search by name or email..." aria-label="Search users" />
+            <button id="search-btn" class="btn-primary btn-sm" type="button">Filter</button>
+          </div>
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="All registered users">
+            <table>
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Last Login</th>
+                  <th>Workouts / Meals / AI</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="users-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOKEN_KEY = "fitlife_super_admin_token";
+    const loginView = document.getElementById("login-view");
+    const dashView = document.getElementById("dashboard-view");
+    const loginError = document.getElementById("login-error");
+
+    function getToken() { return sessionStorage.getItem(TOKEN_KEY); }
+    function setToken(t) { sessionStorage.setItem(TOKEN_KEY, t); }
+    function clearToken() { sessionStorage.removeItem(TOKEN_KEY); }
+
+    async function apiFetch(path, options = {}) {
+      const token = getToken();
+      const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      const res = await fetch(path, { ...options, headers });
+      if (res.status === 401 || res.status === 403) {
+        clearToken();
+        showLogin("Super Admin session expired or insufficient permissions.");
+        throw new Error("Unauthorized");
+      }
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    function showLogin(msg = "") {
+      dashView.classList.add("hidden");
+      loginView.classList.remove("hidden");
+      loginError.textContent = msg;
+    }
+
+    function makeCell(text, label, tag = "td") {
+      const el = document.createElement(tag);
+      el.textContent = text ?? "";
+      if (tag === "td") el.setAttribute("data-label", label);
+      return el;
+    }
+
+    function makePill(text, cls = "") {
+      const span = document.createElement("span");
+      span.className = `pill ${cls}`;
+      span.textContent = text;
+      return span;
+    }
+
+    async function loadDashboard() {
+      const [me, overview, logins, activities, users] = await Promise.all([
+        apiFetch("/api/auth/me"),
+        apiFetch("/api/super-admin/overview"),
+        apiFetch("/api/super-admin/logins?limit=100"),
+        apiFetch("/api/super-admin/activities?limit=100"),
+        apiFetch(`/api/super-admin/users?q=${encodeURIComponent(document.getElementById("user-search").value || "")}`),
+      ]);
+
+      if (me.role !== "super_admin") {
+        clearToken();
+        showLogin("Access denied: this dashboard is strictly for Super Admin accounts.");
+        return;
+      }
+
+      loginView.classList.add("hidden");
+      dashView.classList.remove("hidden");
+      document.getElementById("admin-identity").textContent = `Signed in as ${me.full_name} (${me.email})`;
+
+      const m = overview.metrics;
+      const kpis = [
+        ["Total Users", m.total_users],
+        ["Active Accounts", m.active_users],
+        ["Logins Today", m.logins_today],
+        ["Failed Logins Today", m.failed_logins_today],
+        ["Workout Sessions", m.total_workout_sessions],
+        ["Meal Logs", m.total_meal_logs],
+        ["Daily Schedules", m.total_daily_schedules],
+        ["AI Coach Messages", m.total_ai_messages],
+      ];
+      const kpiGrid = document.getElementById("kpi-grid");
+      kpiGrid.replaceChildren(...kpis.map(([label, val]) => {
+        const div = document.createElement("div");
+        div.className = "card";
+        const l = document.createElement("div");
+        l.className = "kpi-label";
+        l.textContent = label;
+        const v = document.createElement("div");
+        v.className = "kpi-value";
+        v.textContent = String(val);
+        div.append(l, v);
+        return div;
+      }));
+
+      // Render Login Audit Events
+      const loginsBody = document.getElementById("logins-body");
+      loginsBody.replaceChildren(...logins.map(row => {
+        const tr = document.createElement("tr");
+        const evCell = document.createElement("td");
+        evCell.setAttribute("data-label", "Event");
+        const pillCls = row.event_type === "login_failed" ? "danger" : (row.event_type === "login_success" ? "ok" : "");
+        evCell.appendChild(makePill(row.event_type, pillCls));
+
+        tr.append(
+          makeCell(row.created_at.replace("T", " ").slice(0, 19), "Time (UTC)", "th"),
+          evCell,
+          makeCell(row.user_name, "User"),
+          makeCell(row.email || "-", "Email"),
+          makeCell(row.ip_address || "-", "IP Address"),
+          makeCell(JSON.stringify(row.details || {}), "Details")
+        );
+        return tr;
+      }));
+
+      // Render Platform Activities
+      const actBody = document.getElementById("activities-body");
+      actBody.replaceChildren(...activities.map(row => {
+        const tr = document.createElement("tr");
+        const catCell = document.createElement("td");
+        catCell.setAttribute("data-label", "Module");
+        catCell.appendChild(makePill(row.category, row.category === "auth" ? "admin" : ""));
+        tr.append(
+          makeCell(row.timestamp.replace("T", " ").slice(0, 19), "Time (UTC)", "th"),
+          catCell,
+          makeCell(row.user_name, "User"),
+          makeCell(row.user_email || "-", "Email"),
+          makeCell(row.summary, "Activity Summary")
+        );
+        return tr;
+      }));
+
+      // Render Users
+      const usersBody = document.getElementById("users-body");
+      usersBody.replaceChildren(...users.map(u => {
+        const tr = document.createElement("tr");
+        const roleCell = document.createElement("td");
+        roleCell.setAttribute("data-label", "Role");
+        roleCell.appendChild(makePill(u.role, u.role === "super_admin" ? "admin" : ""));
+
+        const statusCell = document.createElement("td");
+        statusCell.setAttribute("data-label", "Status");
+        statusCell.appendChild(makePill(u.is_active ? "active" : "suspended", u.is_active ? "ok" : "danger"));
+
+        const actionCell = document.createElement("td");
+        actionCell.setAttribute("data-label", "Actions");
+        if (u.id !== me.id) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn-outline btn-sm";
+          btn.textContent = u.is_active ? "Suspend" : "Activate";
+          btn.addEventListener("click", async () => {
+            await apiFetch(`/api/super-admin/users/${u.id}/status`, {
+              method: "PATCH",
+              body: JSON.stringify({ is_active: !u.is_active }),
+            });
+            loadDashboard();
+          });
+          actionCell.appendChild(btn);
+        } else {
+          actionCell.textContent = "Current Admin";
+        }
+
+        tr.append(
+          makeCell(u.full_name, "User", "th"),
+          makeCell(u.email, "Email"),
+          roleCell,
+          statusCell,
+          makeCell(u.last_login_at ? u.last_login_at.replace("T", " ").slice(0, 19) : "Never", "Last Login"),
+          makeCell(`${u.counts.workouts} / ${u.counts.meals} / ${u.counts.ai_messages}`, "Workouts / Meals / AI"),
+          actionCell
+        );
+        return tr;
+      }));
+    }
+
+    // Tabs
+    const tabs = [
+      ["tab-logins", "panel-logins"],
+      ["tab-activities", "panel-activities"],
+      ["tab-users", "panel-users"],
+    ];
+    for (const [tabId, panelId] of tabs) {
+      document.getElementById(tabId).addEventListener("click", () => {
+        for (const [tId, pId] of tabs) {
+          const active = tId === tabId;
+          document.getElementById(tId).setAttribute("aria-selected", String(active));
+          const panel = document.getElementById(pId);
+          panel.hidden = !active;
+          if (active) panel.setAttribute("tabindex", "0");
+          else panel.removeAttribute("tabindex");
+        }
+      });
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginError.textContent = "";
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.getElementById("email").value,
+            password: document.getElementById("password").value,
+          }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          loginError.textContent = err.detail || "Login failed";
+          return;
+        }
+        const data = await res.json();
+        if (data.user.role !== "super_admin") {
+          loginError.textContent = "Access denied: Super Admin role required.";
+          return;
+        }
+        setToken(data.access_token);
+        await loadDashboard();
+      } catch (err) {
+        loginError.textContent = `Error: ${err.message}`;
+      }
+    });
+
+    document.getElementById("refresh-btn").addEventListener("click", loadDashboard);
+    document.getElementById("search-btn").addEventListener("click", loadDashboard);
+    document.getElementById("logout-btn").addEventListener("click", () => {
+      clearToken();
+      showLogin("");
+    });
+
+    if (getToken()) {
+      loadDashboard().catch(() => showLogin(""));
+    }
+  </script>
+</body>
+</html>
