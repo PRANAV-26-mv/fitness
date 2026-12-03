@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/fitlife_tokens.dart';
 import '../../../core/widgets/glass_card.dart';
+import '../../../core/widgets/web_layout.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -9,6 +10,157 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final isWeb = useWebsiteLayout(context);
+
+    final pillarsCard = GlassCard(
+      useBlur: true,
+      blurSigma: 14,
+      accentBorder: FitTokens.softViolet.withValues(alpha: 0.35),
+      child: const Column(
+        children: [
+          _PillarRow(
+            icon: Icons.auto_awesome_rounded,
+            color: FitTokens.electricLime,
+            title: 'AI Daily Life Intelligence Engine',
+            subtitle: 'Smart schedule for workouts, meals & sleep.',
+          ),
+          Divider(height: 24),
+          _PillarRow(
+            icon: Icons.qr_code_scanner_rounded,
+            color: FitTokens.softViolet,
+            title: 'Equipment & Food Scanner',
+            subtitle: 'Instant workout steps & calorie burn.',
+          ),
+          Divider(height: 24),
+          _PillarRow(
+            icon: Icons.record_voice_over_rounded,
+            color: FitTokens.emeraldSuccess,
+            title: 'Speaking Trainer & Music',
+            subtitle: 'Live voice encouragement & BPM beats.',
+          ),
+        ],
+      ),
+    );
+
+    if (isWeb) {
+      return GlassBackdrop.ensure(
+        context: context,
+        child: Scaffold(
+          body: SafeArea(
+            child: Column(
+              children: [
+                // Website Top Bar
+                Container(
+                  height: 72,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: FitTokens.s32),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1120),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(FitTokens.s12),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [
+                                  FitTokens.electricLime,
+                                  FitTokens.hydrationCyan,
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius:
+                                  BorderRadius.circular(FitTokens.r16),
+                            ),
+                            child: const Icon(Icons.bolt_rounded,
+                                color: FitTokens.darkBg),
+                          ),
+                          const SizedBox(width: FitTokens.s12),
+                          Text('FITLIFE AI', style: textTheme.titleLarge),
+                          const Spacer(),
+                          OutlinedButton(
+                            onPressed: () => context.go('/auth?mode=login'),
+                            child: const Text('Sign In'),
+                          ),
+                          const SizedBox(width: FitTokens.s12),
+                          FilledButton(
+                            onPressed: () => context.go('/auth?mode=register'),
+                            child: const Text('Get Started'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // Website 2-Column Split Hero
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(FitTokens.s32),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1120),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              flex: 6,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const GlassPill(
+                                    label: 'AI Fitness Web Portal',
+                                    icon: Icons.blur_on_rounded,
+                                    accentColor: FitTokens.softViolet,
+                                  ),
+                                  const SizedBox(height: FitTokens.s20),
+                                  Text(
+                                    'Fit, nourished & organized — built for your day.',
+                                    style: textTheme.displaySmall
+                                        ?.copyWith(fontSize: 42, height: 1.12),
+                                  ),
+                                  const SizedBox(height: FitTokens.s16),
+                                  Text(
+                                    'Workouts, equipment scan, meals, music & speaking personal trainer in one website.',
+                                    style: textTheme.bodyLarge,
+                                  ),
+                                  const SizedBox(height: FitTokens.s24),
+                                  Wrap(
+                                    spacing: FitTokens.s12,
+                                    runSpacing: FitTokens.s12,
+                                    children: [
+                                      FilledButton(
+                                        onPressed: () =>
+                                            context.go('/auth?mode=register'),
+                                        child: const Text('Start Free Account'),
+                                      ),
+                                      OutlinedButton(
+                                        onPressed: () =>
+                                            context.go('/auth?mode=login'),
+                                        child: const Text(
+                                            'I already have an account'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: FitTokens.s40),
+                            Expanded(flex: 5, child: pillarsCard),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return GlassBackdrop.ensure(
       context: context,
       child: Scaffold(

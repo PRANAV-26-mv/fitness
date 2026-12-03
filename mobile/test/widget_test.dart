@@ -366,4 +366,25 @@ void main() {
     expect(find.text('Camera Scan'), findsOneWidget);
     expect(find.text('Dumbbell'), findsOneWidget);
   });
+
+  testWidgets('Desktop website layout renders split hero on wide viewports',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: FitLifeTheme.dark(),
+          home: const WelcomeScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('AI Fitness Web Portal'), findsOneWidget);
+    expect(find.text('Start Free Account'), findsOneWidget);
+    expect(find.text('AI Daily Life Intelligence Engine'), findsOneWidget);
+  });
 }

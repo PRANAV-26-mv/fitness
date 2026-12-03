@@ -5,6 +5,7 @@ import '../../../core/theme/fitlife_tokens.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/server_url_dialog.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../../core/widgets/web_layout.dart';
 import '../../core/fitlife_providers.dart';
 
 class SuperAdminDashboardScreen extends ConsumerStatefulWidget {
@@ -215,7 +216,13 @@ class _SuperAdminDashboardScreenState
               ? Center(
                   child: FitErrorState(message: _error!, onRetry: _loadAll),
                 )
-              : Column(
+              : Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: useWebsiteLayout(context) ? 1180 : double.infinity,
+                    ),
+                    child: Column(
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
@@ -474,6 +481,8 @@ class _SuperAdminDashboardScreenState
                       ),
                     ),
                   ],
+                ),
+                  ),
                 ),
       ),
     );
