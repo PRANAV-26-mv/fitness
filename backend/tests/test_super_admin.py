@@ -155,9 +155,17 @@ def test_super_admin_exclusive_email_active_users_and_kill_switch(client):
     assert del_admin.status_code == 403
     assert "protected" in del_admin.json()["detail"].lower()
 
-    # Dedicated standalone Super Admin web portal serves HTML cleanly
+    # Dedicated standalone Super Admin web portal serves HTML with Session Feature Controls
     portal = client.get("/super-admin")
     assert portal.status_code == 200
+    assert "Session Feature Controls" in portal.text
+
+    # Full FitLife AI Web App serves cleanly from root and SPA routes while API preserves 404
+    root_web = client.get("/")
+    assert root_web.status_code == 200
+    assert "FitLife AI" in root_web.text
+    assert client.get("/equipment-scan").status_code == 200
+    assert client.get("/api/nonexistent-endpoint").status_code == 404
 
     # Super Admin controls what features a user session has by user ID (checkboxes)
     toggle_resp = client.patch(

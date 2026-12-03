@@ -242,8 +242,16 @@ def list_all_users(
 ):
     query = db.query(User)
     if q.strip():
-        like = f"%{q.strip()}%"
-        query = query.filter((User.email.ilike(like)) | (User.full_name.ilike(like)))
+        raw_q = q.strip()
+        like = f"%{raw_q}%"
+        if raw_q.isdigit():
+            query = query.filter(
+                (User.id == int(raw_q))
+                | (User.email.ilike(like))
+                | (User.full_name.ilike(like))
+            )
+        else:
+            query = query.filter((User.email.ilike(like)) | (User.full_name.ilike(like)))
     if role:
         query = query.filter(User.role == role)
     users = query.order_by(User.id.desc()).limit(limit).all()

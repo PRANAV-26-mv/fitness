@@ -136,6 +136,44 @@
 
     .error-msg { color: var(--danger); font-size: 13px; margin-top: 8px; }
     .hidden { display: none !important; }
+
+    dialog.features-dialog {
+      width: min(460px, calc(100vw - 24px));
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 20px;
+      background: rgba(17, 22, 36, 0.94);
+      color: var(--text);
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    dialog.features-dialog:modal {
+      overscroll-behavior: contain;
+    }
+    dialog.features-dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background: rgba(5, 8, 16, 0.72);
+      backdrop-filter: blur(8px);
+    }
+    .feature-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .feature-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -167,7 +205,8 @@
             <div id="admin-identity" style="color:var(--muted); font-size:13px;"></div>
           </div>
         </div>
-        <div style="display:flex; gap:10px;">
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <a href="/" class="btn-outline" style="text-decoration:none; display:inline-flex; align-items:center;">Open FitLife Web</a>
           <button id="refresh-btn" class="btn-outline" type="button">Refresh Data</button>
           <button id="logout-btn" class="btn-outline" type="button">Sign Out</button>
         </div>
@@ -256,13 +295,14 @@
 
         <section id="panel-users" role="tabpanel" aria-labelledby="tab-users" hidden>
           <div class="toolbar">
-            <input id="user-search" type="search" placeholder="Search by name or email..." aria-label="Search users" />
+            <input id="user-search" type="search" placeholder="Search by User ID, name or email..." aria-label="Search users" />
             <button id="search-btn" class="btn-primary btn-sm" type="button">Filter</button>
           </div>
           <div class="table-wrapper" tabindex="0" role="region" aria-label="All registered users">
             <table>
               <thead>
                 <tr>
+                  <th>ID</th>
                   <th>User</th>
                   <th>Email</th>
                   <th>Role</th>
@@ -279,6 +319,15 @@
       </div>
     </div>
   </div>
+
+  <dialog id="features-dialog" class="features-dialog" closedby="any" aria-labelledby="features-title">
+    <h1 id="features-title" style="margin:0 0 4px; font-size:18px;">Session Feature Controls</h1>
+    <div id="features-subtitle" style="color:var(--muted); font-size:13px; margin-bottom:14px;"></div>
+    <div id="features-list"></div>
+    <form method="dialog" style="display:flex; justify-content:flex-end; margin-top:14px;">
+      <button type="submit" class="btn-primary" value="close" autofocus>Done</button>
+    </form>
+  </dialog>
 
   <script>
     const PRIMARY_ADMIN = "pranavmv2007@gmail.com";
@@ -345,6 +394,59 @@
         btn.className = "btn-success";
         btn.textContent = "Resume APK Service";
       }
+    }
+
+    const FEATURE_LABELS = [
+      ["equipment_scanner", "Equipment Scanner"],
+      ["personal_trainer", "Personal Trainer Voice"],
+      ["music_session", "Workout Music Session"],
+      ["ai_coach", "AI Coach"],
+      ["nutrition_scanner", "Nutrition & Food Scan"],
+      ["health_tracking", "Health & Sleep Tracking"],
+    ];
+
+    const featuresDialog = document.getElementById("features-dialog");
+    featuresDialog.addEventListener("close", () => {
+      featuresDialog.returnValue = "";
+    });
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      let pressedOutside = false;
+      const isOutside = (e) => {
+        const r = featuresDialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      featuresDialog.addEventListener("pointerdown", (e) => { pressedOutside = isOutside(e); });
+      featuresDialog.addEventListener("pointerup", (e) => {
+        if (pressedOutside && isOutside(e)) featuresDialog.close();
+      });
+    }
+
+    function openFeaturesModal(userRow) {
+      document.getElementById("features-title").textContent = `ID #${userRow.id} • ${userRow.full_name}`;
+      document.getElementById("features-subtitle").textContent = userRow.email;
+      const flags = Object.assign({}, userRow.feature_flags || {});
+      const list = document.getElementById("features-list");
+      list.replaceChildren(...FEATURE_LABELS.map(([key, labelText]) => {
+        const row = document.createElement("label");
+        row.className = "feature-row";
+        const span = document.createElement("span");
+        span.textContent = labelText;
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = flags[key] !== false;
+        cb.disabled = userRow.role === "super_admin";
+        cb.addEventListener("change", async () => {
+          flags[key] = cb.checked;
+          const updated = await apiFetch(`/api/super-admin/users/${userRow.id}/features`, {
+            method: "PATCH",
+            body: JSON.stringify({ feature_flags: flags }),
+          });
+          userRow.feature_flags = updated.feature_flags;
+        });
+        row.append(span, cb);
+        return row;
+      }));
+      featuresDialog.showModal();
     }
 
     async function loadDashboard() {
@@ -469,6 +571,16 @@
         const actionCell = document.createElement("td");
         actionCell.setAttribute("data-label", "Actions");
         if (u.id !== me.id) {
+          const wrap = document.createElement("div");
+          wrap.style.display = "flex";
+          wrap.style.gap = "6px";
+
+          const featBtn = document.createElement("button");
+          featBtn.type = "button";
+          featBtn.className = "btn-outline btn-sm";
+          featBtn.textContent = "Controls";
+          featBtn.addEventListener("click", () => openFeaturesModal(u));
+
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "btn-outline btn-sm";
@@ -480,12 +592,14 @@
             });
             loadDashboard();
           });
-          actionCell.appendChild(btn);
+          wrap.append(featBtn, btn);
+          actionCell.appendChild(wrap);
         } else {
           actionCell.textContent = "Primary Super Admin";
         }
 
         tr.append(
+          makeCell(`#${u.id}`, "ID"),
           makeCell(u.full_name, "User", "th"),
           makeCell(u.email, "Email"),
           roleCell,

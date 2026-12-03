@@ -1,7 +1,9 @@
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 from app.api.v1.ai_coach import ai_chat_router, ai_recommendations_router
 from app.api.v1.auth import router as auth_router
@@ -162,6 +164,23 @@ def create_app() -> FastAPI:
         super_admin_web_router,
     ]:
         app.include_router(router)
+
+    webapp_dir = (Path(__file__).resolve().parent / "static" / "webapp").resolve()
+    if webapp_dir.is_dir():
+        @app.get("/", include_in_schema=False)
+        def serve_webapp_root():
+            return FileResponse(webapp_dir / "index.html")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def serve_webapp_spa(full_path: str):
+            first_seg = full_path.split("/", 1)[0]
+            if first_seg in {"api", "docs", "redoc", "openapi.json", "health", "super-admin"}:
+                raise HTTPException(status_code=404, detail="Not found")
+            if full_path:
+                candidate = (webapp_dir / full_path).resolve()
+                if candidate.is_relative_to(webapp_dir) and candidate.is_file():
+                    return FileResponse(candidate)
+            return FileResponse(webapp_dir / "index.html")
 
     return app
 

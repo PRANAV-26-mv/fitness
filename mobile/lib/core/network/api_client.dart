@@ -10,7 +10,14 @@ class ApiConfig {
   static String get defaultBaseUrl {
     const defined = String.fromEnvironment('API_BASE_URL');
     if (defined.isNotEmpty) return _normalize(defined);
-    if (kIsWeb) return 'http://127.0.0.1:8000';
+    if (kIsWeb) {
+      final host = Uri.base.host;
+      if ((host != 'localhost' && host != '127.0.0.1' && host.isNotEmpty) ||
+          Uri.base.port == 8000) {
+        return _normalize(Uri.base.origin);
+      }
+      return 'http://127.0.0.1:8000';
+    }
     if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:8000';
     }
