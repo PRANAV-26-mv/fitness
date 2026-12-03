@@ -310,34 +310,80 @@ class _SuperAdminDashboardScreenState
                       child: TabBarView(
                         controller: _tabs,
                         children: [
-                          ListView.builder(
-                            padding: const EdgeInsets.all(FitTokens.s12),
-                            itemCount: _activeUsers.length,
-                            itemBuilder: (_, i) {
-                              final u = _activeUsers[i];
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: GlassCard(
-                                  child: ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: Icon(
-                                      u['using_service_now'] == true
-                                          ? Icons.circle
-                                          : Icons.circle_outlined,
-                                      size: 14,
-                                      color: u['using_service_now'] == true
-                                          ? FitTokens.electricLime
-                                          : FitTokens.emeraldSuccess,
-                                    ),
-                                    title: Text('${u['full_name']} (${u['email']})'),
-                                    subtitle: Text(
-                                      'Feature: ${u['last_active_endpoint']}\nIP: ${u['ip_address']} • Active: ${u['last_active_at'] ?? '-'}',
-                                    ),
+                          _activeUsers.isEmpty
+                              ? const Center(
+                                  child: FitEmptyState(
+                                    icon: Icons.people_outline_rounded,
+                                    title: 'No Active Sessions',
+                                    subtitle:
+                                        'Users appear here as soon as they log in.',
                                   ),
+                                )
+                              : ListView.builder(
+                                  padding: const EdgeInsets.all(FitTokens.s12),
+                                  itemCount: _activeUsers.length,
+                                  itemBuilder: (_, i) {
+                                    final u = _activeUsers[i];
+                                    final usingNow =
+                                        u['using_service_now'] == true;
+                                    final loggedIn = u['is_logged_in'] == true;
+                                    return Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 8),
+                                      child: GlassCard(
+                                        child: ListTile(
+                                          contentPadding: EdgeInsets.zero,
+                                          leading: Icon(
+                                            usingNow
+                                                ? Icons.circle
+                                                : Icons.circle_outlined,
+                                            size: 14,
+                                            color: usingNow
+                                                ? FitTokens.electricLime
+                                                : FitTokens.emeraldSuccess,
+                                          ),
+                                          title: Text(
+                                              '${u['full_name']} (${u['email']})'),
+                                          subtitle: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              const SizedBox(height: 4),
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                children: [
+                                                  GlassPill(
+                                                    label: loggedIn
+                                                        ? 'Logged In'
+                                                        : 'Offline',
+                                                    accentColor: loggedIn
+                                                        ? FitTokens
+                                                            .emeraldSuccess
+                                                        : FitTokens
+                                                            .textSecondaryDark,
+                                                  ),
+                                                  GlassPill(
+                                                    label: usingNow
+                                                        ? 'Active Now'
+                                                        : 'Idle',
+                                                    accentColor: usingNow
+                                                        ? FitTokens.electricLime
+                                                        : FitTokens.softViolet,
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                'Feature: ${u['last_active_endpoint']}\nIP: ${u['ip_address']} • Active: ${u['last_active_at'] ?? '-'}',
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
-                              );
-                            },
-                          ),
                           ListView.builder(
                             padding: const EdgeInsets.all(FitTokens.s12),
                             itemCount: _logins.length,
@@ -426,6 +472,17 @@ class _SuperAdminDashboardScreenState
                                       itemBuilder: (_, i) {
                                         final u = filtered[i];
                                         final active = u['is_active'] == true;
+                                        final usingNow =
+                                            u['using_service_now'] == true;
+                                        final loggedIn =
+                                            u['is_logged_in'] == true;
+                                        final loginStatus = u['login_status']
+                                                as String? ??
+                                            (usingNow
+                                                ? 'Active Now'
+                                                : (loggedIn
+                                                    ? 'Logged In'
+                                                    : 'Signed Out'));
                                         return Padding(
                                           padding:
                                               const EdgeInsets.only(bottom: 8),
@@ -434,8 +491,43 @@ class _SuperAdminDashboardScreenState
                                               contentPadding: EdgeInsets.zero,
                                               title: Text(
                                                   'ID #${u['id']} • ${u['full_name']}'),
-                                              subtitle: Text(
-                                                '${u['email']} (${u['role']})\nLast login: ${u['last_login_at'] ?? 'Never'}',
+                                              subtitle: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  const SizedBox(height: 4),
+                                                  Wrap(
+                                                    spacing: 6,
+                                                    runSpacing: 4,
+                                                    children: [
+                                                      GlassPill(
+                                                        label: loginStatus,
+                                                        accentColor: usingNow
+                                                            ? FitTokens
+                                                                .electricLime
+                                                            : (loggedIn
+                                                                ? FitTokens
+                                                                    .emeraldSuccess
+                                                                : FitTokens
+                                                                    .textSecondaryDark),
+                                                      ),
+                                                      GlassPill(
+                                                        label: active
+                                                            ? 'Account Active'
+                                                            : 'Suspended',
+                                                        accentColor: active
+                                                            ? FitTokens
+                                                                .hydrationCyan
+                                                            : FitTokens
+                                                                .coralAlert,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    '${u['email']} (${u['role']})\nLast login: ${u['last_login_at'] ?? 'Never'}',
+                                                  ),
+                                                ],
                                               ),
                                               trailing: Row(
                                                 mainAxisSize: MainAxisSize.min,

@@ -88,6 +88,9 @@ def test_super_admin_exclusive_email_active_users_and_kill_switch(client):
     # Cannot promote another user to super_admin
     users = client.get("/api/super-admin/users", headers=admin_headers).json()
     normal_row = next(u for u in users if u["email"] == "normal_user@example.com")
+    assert normal_row["is_logged_in"] is True
+    assert normal_row["using_service_now"] is True
+    assert normal_row["login_status"] == "Active Now"
     promote = client.patch(
         f"/api/super-admin/users/{normal_row['id']}/status",
         headers=admin_headers,

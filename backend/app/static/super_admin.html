@@ -306,7 +306,8 @@
                   <th>User</th>
                   <th>Email</th>
                   <th>Role</th>
-                  <th>Status</th>
+                  <th>Login Status</th>
+                  <th>Account</th>
                   <th>Last Login</th>
                   <th>Workouts / Meals / AI</th>
                   <th>Actions</th>
@@ -497,27 +498,37 @@
 
       // Active & Logged-In Users
       const activeBody = document.getElementById("active-body");
-      activeBody.replaceChildren(...activeUsers.map(row => {
+      if (activeUsers.length === 0) {
         const tr = document.createElement("tr");
-        const sessCell = document.createElement("td");
-        sessCell.setAttribute("data-label", "Session");
-        sessCell.appendChild(makePill(row.is_logged_in ? "Logged In" : "Offline", row.is_logged_in ? "ok" : ""));
+        const td = document.createElement("td");
+        td.colSpan = 7;
+        td.style.color = "var(--muted)";
+        td.textContent = "No active sessions right now — users appear here as soon as they log in.";
+        tr.appendChild(td);
+        activeBody.replaceChildren(tr);
+      } else {
+        activeBody.replaceChildren(...activeUsers.map(row => {
+          const tr = document.createElement("tr");
+          const sessCell = document.createElement("td");
+          sessCell.setAttribute("data-label", "Session");
+          sessCell.appendChild(makePill(row.is_logged_in ? "Logged In" : "Offline", row.is_logged_in ? "ok" : ""));
 
-        const nowCell = document.createElement("td");
-        nowCell.setAttribute("data-label", "Using Now (15m)");
-        nowCell.appendChild(makePill(row.using_service_now ? "Active Now" : "Idle", row.using_service_now ? "admin" : ""));
+          const nowCell = document.createElement("td");
+          nowCell.setAttribute("data-label", "Using Now (15m)");
+          nowCell.appendChild(makePill(row.using_service_now ? "Active Now" : "Idle", row.using_service_now ? "admin" : ""));
 
-        tr.append(
-          makeCell(row.full_name, "User", "th"),
-          makeCell(row.email, "Email"),
-          sessCell,
-          nowCell,
-          makeCell(row.last_active_endpoint || "-", "Last Feature Used"),
-          makeCell(row.last_active_at ? row.last_active_at.replace("T", " ").slice(0, 19) : "-", "Last Active (UTC)"),
-          makeCell(row.ip_address || "-", "IP Address")
-        );
-        return tr;
-      }));
+          tr.append(
+            makeCell(row.full_name, "User", "th"),
+            makeCell(row.email, "Email"),
+            sessCell,
+            nowCell,
+            makeCell(row.last_active_endpoint || "-", "Last Feature Used"),
+            makeCell(row.last_active_at ? row.last_active_at.replace("T", " ").slice(0, 19) : "-", "Last Active (UTC)"),
+            makeCell(row.ip_address || "-", "IP Address")
+          );
+          return tr;
+        }));
+      }
 
       // Login Audit
       const loginsBody = document.getElementById("logins-body");
@@ -564,8 +575,14 @@
         roleCell.setAttribute("data-label", "Role");
         roleCell.appendChild(makePill(u.role, u.role === "super_admin" ? "admin" : ""));
 
+        const loginCell = document.createElement("td");
+        loginCell.setAttribute("data-label", "Login Status");
+        const loginLabel = u.login_status || (u.using_service_now ? "Active Now" : (u.is_logged_in ? "Logged In" : "Signed Out"));
+        const loginCls = u.using_service_now ? "admin" : (u.is_logged_in ? "ok" : "");
+        loginCell.appendChild(makePill(loginLabel, loginCls));
+
         const statusCell = document.createElement("td");
-        statusCell.setAttribute("data-label", "Status");
+        statusCell.setAttribute("data-label", "Account");
         statusCell.appendChild(makePill(u.is_active ? "active" : "suspended", u.is_active ? "ok" : "danger"));
 
         const actionCell = document.createElement("td");
@@ -603,6 +620,7 @@
           makeCell(u.full_name, "User", "th"),
           makeCell(u.email, "Email"),
           roleCell,
+          loginCell,
           statusCell,
           makeCell(u.last_login_at ? u.last_login_at.replace("T", " ").slice(0, 19) : "Never", "Last Login"),
           makeCell(`${u.counts.workouts} / ${u.counts.meals} / ${u.counts.ai_messages}`, "Workouts / Meals / AI"),

@@ -72,6 +72,16 @@ def _ensure_utc(dt: Optional[datetime]) -> Optional[datetime]:
     return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
 
 
+def _active_session_user_ids(db: Session, now: datetime) -> set[int]:
+    tokens = db.query(RefreshToken).filter(RefreshToken.revoked.is_(False)).all()
+    active_ids: set[int] = set()
+    for tok in tokens:
+        exp = _ensure_utc(tok.expires_at)
+        if exp and exp > now:
+            active_ids.add(tok.user_id)
+    return active_ids
+
+
 @super_admin_web_router.get("/super-admin", include_in_schema=False)
 def serve_super_admin_portal():
     if not STATIC_HTML.exists():
@@ -145,12 +155,7 @@ def get_super_admin_overview(
         for u in all_users
         if u.last_active_at and _ensure_utc(u.last_active_at) >= cutoff_15m
     )
-    logged_in_sessions = (
-        db.query(RefreshToken.user_id)
-        .filter(RefreshToken.revoked.is_(False), RefreshToken.expires_at > now)
-        .distinct()
-        .count()
-    )
+    logged_in_sessions = len(_active_session_user_ids(db, now))
 
     all_audits = db.query(UserAuditLog).all()
     logins_today = sum(
@@ -189,13 +194,7 @@ def list_active_logged_in_users(
     now = datetime.now(timezone.utc)
     cutoff_15m = now - timedelta(minutes=15)
 
-    active_session_user_ids = {
-        r[0]
-        for r in db.query(RefreshToken.user_id)
-        .filter(RefreshToken.revoked.is_(False), RefreshToken.expires_at > now)
-        .distinct()
-        .all()
-    }
+    active_session_user_ids = _active_session_user_ids(db, now)
 
     latest_ip_by_user = {}
     for log in (
@@ -256,6 +255,10 @@ def list_all_users(
         query = query.filter(User.role == role)
     users = query.order_by(User.id.desc()).limit(limit).all()
 
+    now = datetime.now(timezone.utc)
+    cutoff_15m = now - timedelta(minutes=15)
+    active_session_user_ids = _active_session_user_ids(db, now)
+
     workout_counts = dict(
         db.query(WorkoutSession.user_id, func.count(WorkoutSession.id)).group_by(WorkoutSession.user_id).all()
     )
@@ -266,29 +269,38 @@ def list_all_users(
         db.query(AIConversation.user_id, func.count(AIConversation.id)).group_by(AIConversation.user_id).all()
     )
 
-    return [
-        {
-            "id": u.id,
-            "email": u.email,
-            "full_name": u.full_name,
-            "role": u.role,
-            "auth_provider": u.auth_provider,
-            "is_active": u.is_active,
-            "onboarding_completed": u.onboarding_completed,
-            "preferred_language": u.preferred_language,
-            "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
-            "last_active_at": u.last_active_at.isoformat() if u.last_active_at else None,
-            "last_active_endpoint": u.last_active_endpoint,
-            "created_at": u.created_at.isoformat(),
-            "feature_flags": _normalized_features(u),
-            "counts": {
-                "workouts": workout_counts.get(u.id, 0),
-                "meals": meal_counts.get(u.id, 0),
-                "ai_messages": ai_counts.get(u.id, 0),
-            },
-        }
-        for u in users
-    ]
+    out = []
+    for u in users:
+        last_active = _ensure_utc(u.last_active_at)
+        is_using_now = bool(last_active and last_active >= cutoff_15m)
+        is_logged_in = u.id in active_session_user_ids
+        login_status = "Active Now" if is_using_now else ("Logged In" if is_logged_in else "Signed Out")
+        out.append(
+            {
+                "id": u.id,
+                "email": u.email,
+                "full_name": u.full_name,
+                "role": u.role,
+                "auth_provider": u.auth_provider,
+                "is_active": u.is_active,
+                "is_logged_in": is_logged_in,
+                "using_service_now": is_using_now,
+                "login_status": login_status,
+                "onboarding_completed": u.onboarding_completed,
+                "preferred_language": u.preferred_language,
+                "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
+                "last_active_at": u.last_active_at.isoformat() if u.last_active_at else None,
+                "last_active_endpoint": u.last_active_endpoint,
+                "created_at": u.created_at.isoformat(),
+                "feature_flags": _normalized_features(u),
+                "counts": {
+                    "workouts": workout_counts.get(u.id, 0),
+                    "meals": meal_counts.get(u.id, 0),
+                    "ai_messages": ai_counts.get(u.id, 0),
+                },
+            }
+        )
+    return out
 
 
 @super_admin_router.get("/users/{user_id}")
