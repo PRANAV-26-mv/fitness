@@ -12,9 +12,11 @@ import 'package:fitlife_ai/l10n/app_localizations.dart';
 import 'package:fitlife_ai/main.dart';
 import 'package:fitlife_ai/core/network/api_client.dart';
 import 'package:fitlife_ai/core/services/music_player_service.dart';
+import 'package:fitlife_ai/core/services/push_inbox_provider.dart';
 import 'package:fitlife_ai/core/services/trainer_voice_service.dart';
 import 'package:fitlife_ai/core/storage/secure_storage.dart';
 import 'package:fitlife_ai/domain/models/user_models.dart';
+import 'package:fitlife_ai/ui/core/notification_bell_sheet.dart';
 import 'package:fitlife_ai/ui/features/auth/auth_provider.dart';
 import 'package:fitlife_ai/ui/features/auth/login_register_screen.dart';
 import 'package:fitlife_ai/ui/features/auth/service_stopped_screen.dart';
@@ -386,5 +388,38 @@ void main() {
     expect(find.text('AI Fitness Web Portal'), findsOneWidget);
     expect(find.text('Start Free Account'), findsOneWidget);
     expect(find.text('AI Daily Life Intelligence Engine'), findsOneWidget);
+  });
+
+  testWidgets('NotificationBellButton renders unread count badge cleanly',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          pushInboxProvider.overrideWith(
+            (ref) => PushInboxNotifier(ref, deliverNative: false)
+              ..state = const PushInboxState(
+                items: [
+                  {
+                    'id': 1,
+                    'channel': 'push',
+                    'title': 'Broadcast',
+                    'body': 'Welcome!',
+                    'status': 'unread',
+                  },
+                ],
+              ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: FitLifeTheme.dark(),
+          home: Scaffold(
+            appBar: AppBar(actions: const [NotificationBellButton()]),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1'), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_active_rounded), findsOneWidget);
   });
 }

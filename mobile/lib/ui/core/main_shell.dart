@@ -2,33 +2,84 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/services/push_inbox_provider.dart';
 import '../../core/theme/fitlife_tokens.dart';
 import '../../core/widgets/glass_card.dart';
 import '../../core/widgets/web_layout.dart';
 import '../../l10n/app_localizations.dart';
 import '../features/auth/auth_provider.dart';
+import 'notification_bell_sheet.dart';
 
-class MainShell extends ConsumerWidget {
+class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
+  @override
+  ConsumerState<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends ConsumerState<MainShell>
+    with WidgetsBindingObserver {
+  PushInboxNotifier? _pushNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _pushNotifier = ref.read(pushInboxProvider.notifier);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _pushNotifier?.startForegroundSync();
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _pushNotifier?.pauseForegroundSync();
+    } else if (state == AppLifecycleState.resumed) {
+      _pushNotifier?.startForegroundSync();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pushNotifier?.pauseForegroundSync();
+    super.dispose();
+  }
+
   void _onTap(int index) {
-    navigationShell.goBranch(
+    widget.navigationShell.goBranch(
       index,
-      initialLocation: index == navigationShell.currentIndex,
+      initialLocation: index == widget.navigationShell.currentIndex,
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isWeb = useWebsiteLayout(context);
     final user = ref.watch(authProvider).user;
 
+    ref.listen<PushInboxState>(pushInboxProvider, (prev, next) {
+      final alert = next.latestAlert;
+      if (alert != null && alert['id'] != prev?.latestAlert?['id']) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${alert['title']}: ${alert['body']}'),
+          ),
+        );
+        ref.read(pushInboxProvider.notifier).dismissAlertBanner();
+      }
+    });
+
     final body = TweenAnimationBuilder<double>(
-      key: ValueKey<int>(navigationShell.currentIndex),
+      key: ValueKey<int>(widget.navigationShell.currentIndex),
       tween: Tween<double>(begin: 0, end: 1),
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
@@ -39,7 +90,7 @@ class MainShell extends ConsumerWidget {
           child: child,
         ),
       ),
-      child: navigationShell,
+      child: widget.navigationShell,
     );
 
     if (isWeb) {
@@ -117,6 +168,8 @@ class MainShell extends ConsumerWidget {
                       accentColor: FitTokens.electricLime,
                       onTap: () => context.push('/super-admin'),
                     ),
+                  const SizedBox(width: FitTokens.s8),
+                  const NotificationBellButton(),
                 ],
               ),
             ),
@@ -149,7 +202,7 @@ class MainShell extends ConsumerWidget {
                             child: _WebsiteNavTile(
                               icon: navItems[i].$1,
                               label: navItems[i].$2,
-                              selected: navigationShell.currentIndex == i,
+                              selected: widget.navigationShell.currentIndex == i,
                               onTap: () => _onTap(i),
                             ),
                           ),
@@ -265,7 +318,7 @@ class MainShell extends ConsumerWidget {
                 height: 68,
                 backgroundColor: Colors.transparent,
                 elevation: 0,
-                selectedIndex: navigationShell.currentIndex,
+                selectedIndex: widget.navigationShell.currentIndex,
                 onDestinationSelected: _onTap,
                 destinations: [
                   NavigationDestination(

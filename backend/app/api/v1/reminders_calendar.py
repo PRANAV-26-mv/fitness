@@ -188,6 +188,46 @@ def mark_notification_read(
     return {"id": n.id, "status": n.status}
 
 
+@notifications_router.post("/read-all")
+def mark_all_notifications_read(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    db.query(Notification).filter(
+        Notification.user_id == current_user.id,
+        Notification.status == "unread",
+    ).update({"status": "read"})
+    db.commit()
+    return {"status": "ok"}
+
+
+@notifications_router.post("/test-push", status_code=status.HTTP_201_CREATED)
+def trigger_test_push(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    now = datetime.now(timezone.utc)
+    n = Notification(
+        user_id=current_user.id,
+        channel="push",
+        title="FitLife AI Push Active",
+        body=f"Push notifications are working for {current_user.full_name}!",
+        status="unread",
+        sent_at=now,
+    )
+    db.add(n)
+    db.commit()
+    db.refresh(n)
+    return {
+        "id": n.id,
+        "channel": n.channel,
+        "title": n.title,
+        "body": n.body,
+        "status": n.status,
+        "sent_at": n.sent_at.isoformat(),
+    }
+
+
 @calendar_router.get("/connections")
 def list_calendar_connections(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     settings = get_settings()

@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.deps import get_current_user, is_primary_super_admin
 from app.core.security import create_token, decode_token, hash_password, verify_password
 from app.db.session import get_db
+from app.models.engagement import Notification
 from app.models.user import PasswordResetToken, PlatformControl, RefreshToken, User, UserProfile
 from app.services.audit_service import record_audit_event
 from app.schemas.auth import (
@@ -127,6 +128,32 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
         details={"auth_provider": "email", "role": assigned_role},
         commit=False,
     )
+    db.add(
+        Notification(
+            user_id=user.id,
+            channel="push",
+            title="Welcome to FitLife AI!",
+            body="Your workouts, scanner, music & trainer are ready.",
+            status="unread",
+            sent_at=now,
+        )
+    )
+    super_admin = (
+        db.query(User)
+        .filter(User.email == settings.PRIMARY_SUPER_ADMIN_EMAIL.lower())
+        .first()
+    )
+    if super_admin and super_admin.id != user.id:
+        db.add(
+            Notification(
+                user_id=super_admin.id,
+                channel="push",
+                title="New User Joined FitLife AI",
+                body=f"ID #{user.id} • {user.full_name} ({user.email}) registered.",
+                status="unread",
+                sent_at=now,
+            )
+        )
     db.commit()
     db.refresh(user)
     return _issue_tokens(db, user)
@@ -396,6 +423,33 @@ def oauth_signin(
         details={"role": user.role, "auth_provider": provider},
         commit=False,
     )
+    if is_new:
+        db.add(
+            Notification(
+                user_id=user.id,
+                channel="push",
+                title="Welcome to FitLife AI!",
+                body="Your workouts, scanner, music & trainer are ready.",
+                status="unread",
+                sent_at=now,
+            )
+        )
+        super_admin = (
+            db.query(User)
+            .filter(User.email == settings.PRIMARY_SUPER_ADMIN_EMAIL.lower())
+            .first()
+        )
+        if super_admin and super_admin.id != user.id:
+            db.add(
+                Notification(
+                    user_id=super_admin.id,
+                    channel="push",
+                    title="New Google User Joined",
+                    body=f"ID #{user.id} • {user.full_name} ({user.email}) registered.",
+                    status="unread",
+                    sent_at=now,
+                )
+            )
     db.commit()
     db.refresh(user)
     return _issue_tokens(db, user)

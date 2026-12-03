@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.deps import get_current_super_admin
 from app.db.session import get_db
-from app.models.engagement import AIConversation
+from app.models.engagement import AIConversation, Notification
 from app.models.health import ActivityLog, BodyMeasurement, SleepLog
 from app.models.intelligence import DailyCheckin, DailyReview, DailySchedule
 from app.models.nutrition import MealLog, WaterLog
@@ -45,6 +45,13 @@ class UserFeaturesUpdate(BaseModel):
 class ServiceControlUpdate(BaseModel):
     service_enabled: bool
     maintenance_message: Optional[str] = Field(default=None, min_length=5, max_length=280)
+
+
+class PushBroadcastCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=140)
+    body: str = Field(min_length=2, max_length=500)
+    target_user_id: Optional[int] = None
+    include_super_admin: bool = True
 
 
 def _normalized_features(user: User) -> dict[str, bool]:
@@ -488,6 +495,59 @@ def update_user_session_features(
         "id": user.id,
         "email": user.email,
         "feature_flags": _normalized_features(user),
+    }
+
+
+@super_admin_router.post("/notifications/broadcast", status_code=status.HTTP_201_CREATED)
+def broadcast_push_notification(
+    payload: PushBroadcastCreate,
+    request: Request,
+    admin: User = Depends(get_current_super_admin),
+    db: Session = Depends(get_db),
+):
+    now = datetime.now(timezone.utc)
+    if payload.target_user_id is not None:
+        recipients = db.query(User).filter(User.id == payload.target_user_id, User.is_active.is_(True)).all()
+        if not recipients:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target user not found")
+        if payload.include_super_admin and all(r.id != admin.id for r in recipients):
+            recipients.append(admin)
+    else:
+        recipients = db.query(User).filter(User.is_active.is_(True)).all()
+        if not payload.include_super_admin:
+            recipients = [u for u in recipients if u.id != admin.id]
+
+    for u in recipients:
+        db.add(
+            Notification(
+                user_id=u.id,
+                channel="push",
+                title=payload.title.strip(),
+                body=payload.body.strip(),
+                status="unread",
+                sent_at=now,
+            )
+        )
+
+    record_audit_event(
+        db,
+        "admin_push_broadcast",
+        user_id=admin.id,
+        email_attempted=admin.email,
+        request=request,
+        details={
+            "title": payload.title.strip(),
+            "target_user_id": payload.target_user_id,
+            "sent_count": len(recipients),
+        },
+        commit=False,
+    )
+    db.commit()
+    return {
+        "sent_count": len(recipients),
+        "title": payload.title.strip(),
+        "body": payload.body.strip(),
+        "target_user_id": payload.target_user_id,
     }
 
 

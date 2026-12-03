@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/services/push_inbox_provider.dart';
 import '../../../core/theme/fitlife_tokens.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/server_url_dialog.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/web_layout.dart';
 import '../../core/fitlife_providers.dart';
+import '../../core/notification_bell_sheet.dart';
 
 class SuperAdminDashboardScreen extends ConsumerStatefulWidget {
   const SuperAdminDashboardScreen({super.key});
@@ -171,6 +173,88 @@ class _SuperAdminDashboardScreenState
     }
   }
 
+  Future<void> _openPushBroadcastDialog() async {
+    final titleCtrl = TextEditingController();
+    final bodyCtrl = TextEditingController();
+    final targetCtrl = TextEditingController();
+    var includeAdmin = true;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Broadcast Push Notification'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(labelText: 'Title'),
+              ),
+              const SizedBox(height: FitTokens.s8),
+              TextField(
+                controller: bodyCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Message'),
+              ),
+              const SizedBox(height: FitTokens.s8),
+              TextField(
+                controller: targetCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Target User ID (Blank = All Users)',
+                ),
+              ),
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Also send to Super Admin'),
+                value: includeAdmin,
+                onChanged: (v) => setD(() => includeAdmin = v ?? true),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final title = titleCtrl.text.trim();
+                final body = bodyCtrl.text.trim();
+                if (title.length < 2 || body.length < 2) return;
+                final targetId = int.tryParse(targetCtrl.text.trim());
+                final res = await ref
+                    .read(fitLifeRepositoryProvider)
+                    .broadcastPushNotification(
+                      title: title,
+                      body: body,
+                      targetUserId: targetId,
+                      includeSuperAdmin: includeAdmin,
+                    );
+                await ref.read(pushInboxProvider.notifier).refresh();
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                          'Push notification sent to ${res['sent_count']} users!'),
+                    ),
+                  );
+                }
+              },
+              child: const Text('Send Push'),
+            ),
+          ],
+        ),
+      ),
+    );
+    titleCtrl.dispose();
+    bodyCtrl.dispose();
+    targetCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final metrics = _overview?['metrics'] as Map<String, dynamic>?;
@@ -182,6 +266,12 @@ class _SuperAdminDashboardScreenState
         appBar: AppBar(
           title: const Text('Super Admin Console'),
           actions: [
+            const NotificationBellButton(),
+            IconButton(
+              tooltip: 'Send Push Notification',
+              icon: const Icon(Icons.campaign_rounded),
+              onPressed: _openPushBroadcastDialog,
+            ),
             IconButton(
               tooltip: 'Server URL (${ApiConfig.baseUrl})',
               icon: const Icon(Icons.dns_outlined),

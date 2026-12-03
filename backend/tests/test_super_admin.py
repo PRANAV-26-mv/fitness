@@ -170,6 +170,28 @@ def test_super_admin_exclusive_email_active_users_and_kill_switch(client):
     assert client.get("/equipment-scan").status_code == 200
     assert client.get("/api/nonexistent-endpoint").status_code == 404
 
+    # Super Admin broadcasts push notification to ALL users + Super Admin
+    push_resp = client.post(
+        "/api/super-admin/notifications/broadcast",
+        headers=admin_headers,
+        json={
+            "title": "Workout Challenge Live",
+            "body": "Join today's 15-min burn session now!",
+            "include_super_admin": True,
+        },
+    )
+    assert push_resp.status_code == 201
+    assert push_resp.json()["sent_count"] >= 2
+
+    user_notifs = client.get("/api/notifications", headers=user_headers).json()
+    assert any(n["channel"] == "push" and n["title"] == "Workout Challenge Live" for n in user_notifs)
+    admin_notifs = client.get("/api/notifications", headers=admin_headers).json()
+    assert any(n["channel"] == "push" and n["title"] == "Workout Challenge Live" for n in admin_notifs)
+
+    test_push = client.post("/api/notifications/test-push", headers=user_headers)
+    assert test_push.status_code == 201
+    assert client.post("/api/notifications/read-all", headers=user_headers).status_code == 200
+
     # Super Admin controls what features a user session has by user ID (checkboxes)
     toggle_resp = client.patch(
         f"/api/super-admin/users/{normal_row['id']}/features",

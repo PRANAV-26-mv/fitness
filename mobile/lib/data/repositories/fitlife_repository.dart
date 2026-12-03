@@ -283,6 +283,25 @@ class FitLifeRepository {
     await _api.raw.post('/api/reminders/$id/snooze', data: {'minutes': minutes});
   }
 
+  Future<List<Map<String, dynamic>>> getNotifications() async {
+    final res = await _api.raw.get('/api/notifications');
+    return List<Map<String, dynamic>>.from(
+        (res.data as List).map((e) => Map<String, dynamic>.from(e as Map)));
+  }
+
+  Future<void> markNotificationRead(int id) async {
+    await _api.raw.post('/api/notifications/$id/read');
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    await _api.raw.post('/api/notifications/read-all');
+  }
+
+  Future<Map<String, dynamic>> sendTestPush() async {
+    final res = await _api.raw.post('/api/notifications/test-push');
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
   Future<Map<String, dynamic>> getCalendarConnections() async {
     final res = await _api.raw.get('/api/calendar/connections');
     return Map<String, dynamic>.from(res.data as Map);
@@ -440,6 +459,24 @@ class FitLifeRepository {
     );
     final rawFlags = (res.data as Map)['feature_flags'] as Map? ?? const {};
     return rawFlags.map((k, v) => MapEntry(k.toString(), v == true));
+  }
+
+  Future<Map<String, dynamic>> broadcastPushNotification({
+    required String title,
+    required String body,
+    int? targetUserId,
+    bool includeSuperAdmin = true,
+  }) async {
+    final res = await _api.raw.post(
+      '/api/super-admin/notifications/broadcast',
+      data: {
+        'title': title,
+        'body': body,
+        'target_user_id': ?targetUserId,
+        'include_super_admin': includeSuperAdmin,
+      },
+    );
+    return Map<String, dynamic>.from(res.data as Map);
   }
 
   Future<List<Map<String, dynamic>>> getSuperAdminActiveUsers() async {

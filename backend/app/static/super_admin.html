@@ -229,6 +229,25 @@
         </div>
       </div>
 
+      <!-- Broadcast Push Notification to All Users + Super Admin -->
+      <div class="card kill-switch-bar">
+        <div style="min-width:220px;">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:4px;">
+            <strong>Push Notification Broadcast</strong>
+            <span id="push-status-pill" class="pill admin">READY</span>
+          </div>
+          <div style="color:var(--muted); font-size:13px;">
+            Send instant push notifications to all users (or a User ID) + Super Admin.
+          </div>
+        </div>
+        <div class="kill-inputs">
+          <input id="push-title" type="text" placeholder="Notification title..." aria-label="Push title" style="min-width:160px;" />
+          <input id="push-body" type="text" placeholder="Message body..." aria-label="Push body" style="min-width:220px;" />
+          <input id="push-target-id" type="number" placeholder="All Users (or User ID)" aria-label="Target User ID" style="max-width:170px;" />
+          <button id="send-push-btn" class="btn-primary" type="button">Send Push Now</button>
+        </div>
+      </div>
+
       <div class="kpi-grid" id="kpi-grid"></div>
 
       <div class="card">
@@ -694,6 +713,29 @@
 
     document.getElementById("refresh-btn").addEventListener("click", loadDashboard);
     document.getElementById("search-btn").addEventListener("click", loadDashboard);
+    document.getElementById("send-push-btn").addEventListener("click", async () => {
+      const title = document.getElementById("push-title").value.trim();
+      const body = document.getElementById("push-body").value.trim();
+      const targetRaw = document.getElementById("push-target-id").value.trim();
+      const pill = document.getElementById("push-status-pill");
+      if (title.length < 2 || body.length < 2) {
+        pill.className = "pill danger";
+        pill.textContent = "ENTER TITLE & BODY";
+        return;
+      }
+      const res = await apiFetch("/api/super-admin/notifications/broadcast", {
+        method: "POST",
+        body: JSON.stringify({
+          title,
+          body,
+          target_user_id: targetRaw ? parseInt(targetRaw, 10) : null,
+          include_super_admin: true,
+        }),
+      });
+      pill.className = "pill ok";
+      pill.textContent = `SENT TO ${res.sent_count}`;
+      document.getElementById("push-body").value = "";
+    });
     document.getElementById("logout-btn").addEventListener("click", () => {
       clearToken();
       showLogin("");

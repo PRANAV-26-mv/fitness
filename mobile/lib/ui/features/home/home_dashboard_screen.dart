@@ -9,6 +9,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/web_layout.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../core/fitlife_providers.dart';
+import '../../core/notification_bell_sheet.dart';
 import '../auth/auth_provider.dart';
 
 class HomeDashboardScreen extends ConsumerWidget {
@@ -36,6 +37,7 @@ class HomeDashboardScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('FITLIFE AI'),
         actions: [
+          const NotificationBellButton(),
           IconButton(
             tooltip: l10n.morningCheckIn,
             icon: const Icon(Icons.wb_sunny_outlined),
